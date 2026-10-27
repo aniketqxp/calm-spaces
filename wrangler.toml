@@ -1,0 +1,12 @@
+name = "calm-spaces"
+pages_build_output_dir = "public"
+compatibility_date = "2025-01-01"
+
+# Crowdsourced reports. For local dev the id below is ignored (Wrangler uses a
+# local SQLite file in .wrangler/). Before deploying, run
+#   npx wrangler d1 create calm-spaces-db
+# and paste the database_id it prints here.
+[[d1_databases]]
+binding = "DB"
+database_name = "calm-spaces-db"
+database_id = "2ad6f87c-2c67-4269-837a-83e6dacd6526"

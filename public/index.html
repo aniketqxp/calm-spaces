@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Calm Spaces</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="3D view of the route. Use the joystick, arrow keys or W A S D to walk; drag to look around."></canvas>
+    <div id="dest-tag" class="dest-tag" aria-hidden="true" hidden></div>
+    <div id="loading" class="loading" role="status">Loading…</div>
+
+    <!-- Top: next instruction + destination card -->
+    <div class="hud-top">
+      <div id="banner" class="banner" aria-live="polite">
+        <span id="banner-icon" class="banner-icon"></span>
+        <div>
+          <p id="banner-title" class="banner-title"></p>
+          <p id="banner-sub" class="banner-sub"></p>
+        </div>
+      </div>
+      <div class="dest-card">
+        <div class="dest-row">
+          <div>
+            <p id="loc-name" class="dest-name"></p>
+            <p id="loc-meta" class="dest-meta"></p>
+          </div>
+          <button id="fit-pill" class="fit-pill" data-verdict="none"></button>
+        </div>
+        <div id="chips" class="chips"></div>
+        <p id="report-meta" class="fine"></p>
+      </div>
+    </div>
+
+    <!-- Bottom: joystick + actions -->
+    <div id="joystick" class="joystick" aria-hidden="true"><div id="joystick-knob" class="knob"></div></div>
+    <div class="fabs">
+      <button id="rate-btn" class="fab" aria-label="Rate this space" hidden></button>
+      <button id="prefs-btn" class="fab" aria-label="My preferences"></button>
+      <button id="go-btn" class="fab go" aria-pressed="false" aria-label="Guide me there">GO</button>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <dialog id="prefs-sheet" class="sheet" aria-labelledby="prefs-title">
+      <h2 id="prefs-title">What helps you focus?</h2>
+      <p class="fine">Pick the level you study best in. Saved on this device only.</p>
+      <div id="prefs-fields" class="prefs"></div>
+      <p class="fine">Compared with reports for <span id="prefs-loc"></span> from the last hour:</p>
+      <div id="fit-detail" class="fit-detail"></div>
+      <div class="sheet-actions"><button id="prefs-done" class="btn primary">Done</button></div>
+    </dialog>
+
+    <dialog id="survey" class="sheet" aria-labelledby="survey-title">
+      <form id="survey-form">
+        <h2 id="survey-title"></h2>
+        <p class="fine">Takes five seconds and helps the next person.</p>
+        <div id="survey-fields"></div>
+        <p id="survey-error" class="error" role="alert"></p>
+        <div class="sheet-actions">
+          <button type="button" id="survey-cancel" class="btn">Not now</button>
+          <button type="submit" class="btn primary">Share</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

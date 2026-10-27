@@ -1,0 +1,25 @@
+{
+  "model": {
+    "url": null,
+    "scale": 1,
+    "_comment": "Set url to e.g. \"models/campus.glb\" to replace the placeholder hallway with the UE5 export. Coordinates are meters, Y-up (glTF convention)."
+  },
+  "start": {
+    "position": [4.5, 0, 30.75],
+    "facing": [0, 0, -1]
+  },
+  "locations": [
+    {
+      "id": "b214",
+      "name": "Study Room B214",
+      "building": "B Wing, 2nd floor",
+      "arrivalRadius": 3.5,
+      "path": [
+        [4.5, 30.75],
+        [4.5, 18],
+        [19.5, 18],
+        [19.5, 6]
+      ]
+    }
+  ]
+}
