@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildPlaceholder } from './placeholder.js';
 import { createJoystick } from './joystick.js';
 import { createUI } from './ui.js';
+import { ICONS } from './icons.js';
 
 const WALK_SPEED = 2.6; // m/s at full stick
 const BODY_RADIUS = 0.35;
@@ -10,10 +11,13 @@ const CAM_DISTANCE = 6.5;
 const CAM_FOLLOW_RATE = 1.6; // how quickly the camera swings back behind the walker
 const OFF_PATH_DISTANCE = 3;
 const POLL_MS = 30_000;
-const ROUTE_COLOR = 0x1f9d74;
+const ROUTE_COLOR = 0x3d6fe0;
+const AVATAR_COLOR = 0x8fb2f8;
+const MINI_HALF = 11; // metres from the minimap's centre to its rim
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const loading = document.getElementById('loading');
+const loadingStatus = document.getElementById('loading-status');
 
 // ---------- config ----------
 const config = await fetch('config/locations.json').then((r) => r.json());
@@ -25,14 +29,15 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xeceee9);
-scene.fog = new THREE.Fog(0xeceee9, 22, 60);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa49a, 1.8));
-const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+scene.background = new THREE.Color(0xdfeafb);
+scene.fog = new THREE.Fog(0xdfeafb, 22, 60);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c8e6, 1.9));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.1);
 sun.position.set(12, 25, 8);
 scene.add(sun);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+camera.layers.enable(2); // the avatar lives on layer 2 so the minimap can leave it out
 
 function resize() {
   const { clientWidth: w, clientHeight: h } = canvas;
@@ -49,9 +54,9 @@ let world;
 let path = destination.path.map(([x, z]) => new THREE.Vector3(x, 0, z));
 
 if (config.model?.url) {
-  loading.textContent = 'Loading campus model…';
+  loadingStatus.textContent = 'Loading campus model…';
   const gltf = await new GLTFLoader().loadAsync(config.model.url, (e) => {
-    if (e.total) loading.textContent = `Loading campus model… ${Math.round((e.loaded / e.total) * 100)}%`;
+    if (e.total) loadingStatus.textContent = `Loading campus model… ${Math.round((e.loaded / e.total) * 100)}%`;
   });
   world = gltf.scene;
   world.scale.setScalar(config.model.scale ?? 1);
@@ -97,6 +102,14 @@ const chevronGeom = (() => {
 })();
 
 const routeGroup = new THREE.Group();
+// A thicker copy of the route on layer 3, which only the minimap camera sees.
+const miniRouteMat = new THREE.MeshBasicMaterial({ color: ROUTE_COLOR });
+const addMiniRoute = (mesh, pos) => {
+  mesh.position.copy(pos).setY(0.015);
+  mesh.layers.set(3);
+  routeGroup.add(mesh);
+  return mesh;
+};
 for (let i = 0; i < path.length - 1; i++) {
   const a = path[i];
   const b = path[i + 1];
@@ -107,6 +120,7 @@ for (let i = 0; i < path.length - 1; i++) {
   ribbon.position.copy(a).lerp(b, 0.5).setY(0.02);
   ribbon.rotation.y = yaw;
   routeGroup.add(ribbon);
+  addMiniRoute(new THREE.Mesh(new THREE.PlaneGeometry(1.3, len).rotateX(-Math.PI / 2), miniRouteMat), ribbon.position).rotation.y = yaw;
 
   for (let d = 0.8; d < len - 0.3; d += 1.4) {
     const chevron = new THREE.Mesh(chevronGeom, chevronMat);
@@ -119,6 +133,7 @@ for (const p of path) {
   const joint = new THREE.Mesh(new THREE.CircleGeometry(0.275, 24).rotateX(-Math.PI / 2), routeMat);
   joint.position.copy(p).setY(0.02);
   routeGroup.add(joint);
+  addMiniRoute(new THREE.Mesh(new THREE.CircleGeometry(0.65, 24).rotateX(-Math.PI / 2), miniRouteMat), p);
 }
 
 const goal = path.at(-1);
@@ -137,28 +152,48 @@ routeGroup.add(goalDot);
 scene.add(routeGroup);
 
 // ---------- walker (third-person avatar) ----------
+// The atmo blob: a gumdrop lathe with a face pointing -Z (yaw 0 = forward).
 const avatar = new THREE.Group();
-const body = new THREE.Mesh(
-  new THREE.CapsuleGeometry(0.28, 0.8, 6, 16),
-  new THREE.MeshStandardMaterial({ color: 0x24323a, roughness: 0.6 })
+const blob = new THREE.Group(); // bobs and squashes while walking
+const blobProfile = [[0, 0], [0.32, 0.01], [0.41, 0.1], [0.43, 0.28], [0.4, 0.5], [0.32, 0.74], [0.2, 0.94], [0.08, 1.06], [0, 1.09]];
+blob.add(
+  new THREE.Mesh(
+    new THREE.LatheGeometry(new THREE.SplineCurve(blobProfile.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(28), 40),
+    new THREE.MeshStandardMaterial({ color: AVATAR_COLOR, roughness: 0.4 })
+  )
 );
-body.position.y = 0.68;
-avatar.add(body);
+const faceMat = new THREE.MeshBasicMaterial({ color: 0x1d2f5e });
+const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const cheekMat = new THREE.MeshBasicMaterial({ color: 0xffb3c8 });
+for (const side of [-1, 1]) {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), faceMat);
+  eye.scale.set(1, 1.4, 0.6);
+  eye.position.set(side * 0.12, 0.62, -0.34);
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), glintMat);
+  glint.position.set(side * 0.12 + 0.02, 0.66, -0.37);
+  const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), cheekMat);
+  cheek.scale.set(1, 0.6, 0.3);
+  cheek.position.set(side * 0.22, 0.48, -0.35);
+  cheek.rotation.y = side * -0.6;
+  blob.add(eye, glint, cheek);
+}
+avatar.add(blob);
 // "You are here" puck on the floor, with a heading wedge, like a map location dot.
 const puck = new THREE.Mesh(
   new THREE.CircleGeometry(0.62, 32).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.25, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: ROUTE_COLOR, transparent: true, opacity: 0.22, depthWrite: false })
 );
 puck.position.y = 0.035;
 avatar.add(puck);
 const heading = new THREE.Mesh(
   new THREE.ShapeGeometry(
-    new THREE.Shape([new THREE.Vector2(-0.22, 0.42), new THREE.Vector2(0, 0.85), new THREE.Vector2(0.22, 0.42)])
+    new THREE.Shape([new THREE.Vector2(-0.22, 0.48), new THREE.Vector2(0, 0.9), new THREE.Vector2(0.22, 0.48)])
   ).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+  new THREE.MeshBasicMaterial({ color: ROUTE_COLOR })
 );
 heading.position.y = 0.04;
 avatar.add(heading);
+avatar.traverse((o) => o.layers.set(2));
 scene.add(avatar);
 
 const start = config.start;
@@ -263,7 +298,7 @@ function directions() {
     return { kind: 'arrive', title: 'You’ve arrived', sub: destination.name, remaining: 0 };
   }
   if (prog.dist > OFF_PATH_DISTANCE) {
-    return { kind: 'off', title: 'Off route', sub: 'Head back to the green line, or tap GO', remaining: prog.remaining };
+    return { kind: 'off', title: 'Off route', sub: 'Head back to the blue line, or tap GO', remaining: prog.remaining };
   }
   const next = prog.segment + 1;
   if (next === path.length - 1) {
@@ -331,7 +366,8 @@ setInterval(refreshSummary, POLL_MS);
 
 // ---------- floating destination tag ----------
 const tag = document.getElementById('dest-tag');
-tag.textContent = destination.name;
+tag.innerHTML = `<span class="icon">${ICONS.pin}</span>`;
+tag.append(destination.name);
 const tagPoint = goal.clone().setY(3.2);
 const projected = new THREE.Vector3();
 function updateTag() {
@@ -369,8 +405,65 @@ function clearPitch(pitch) {
   return 1.5;
 }
 
+// ---------- minimap (GTA-style, rotates with the camera) ----------
+const miniCanvas = document.getElementById('minimap');
+const miniRenderer = new THREE.WebGLRenderer({ canvas: miniCanvas, antialias: true });
+miniRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+new ResizeObserver(() => miniRenderer.setSize(miniCanvas.clientWidth, miniCanvas.clientHeight, false)).observe(miniCanvas);
+const miniCam = new THREE.OrthographicCamera(-MINI_HALF, MINI_HALF, MINI_HALF, -MINI_HALF, 1, 100);
+miniCam.layers.enable(3);
+const miniYou = document.getElementById('minimap-you');
+const miniNorth = document.getElementById('minimap-north');
+const miniGoal = document.getElementById('minimap-goal');
+miniGoal.innerHTML = ICONS.arrive;
+
+// Lit from straight above, floors and ground both blow out to white. For the map
+// pass, world meshes swap to unlit copies with squared (higher-contrast) colours.
+const mapSwaps = [];
+const mapMaterials = new Map();
+world.traverse((o) => {
+  if (!o.isMesh || Array.isArray(o.material)) return;
+  let flat = mapMaterials.get(o.material);
+  if (!flat) {
+    const color = (o.material.color ?? new THREE.Color(0xffffff)).clone();
+    color.setRGB(color.r ** 2, color.g ** 2, color.b ** 2);
+    flat = new THREE.MeshBasicMaterial({ color, map: o.material.map ?? null });
+    mapMaterials.set(o.material, flat);
+  }
+  mapSwaps.push([o, o.material, flat]);
+});
+
+function renderMinimap() {
+  const { x, z } = player.pos;
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+  // Looking straight down with "up" = where the follow camera faces, so ahead is always up.
+  miniCam.position.set(x, 50, z);
+  miniCam.up.set(-s, 0, -c);
+  miniCam.lookAt(x, 0, z);
+  const fog = scene.fog;
+  scene.fog = null;
+  for (const [mesh, , flat] of mapSwaps) mesh.material = flat;
+  miniRenderer.render(scene, miniCam);
+  for (const [mesh, lit] of mapSwaps) mesh.material = lit;
+  scene.fog = fog;
+
+  const half = miniCanvas.clientWidth / 2;
+  miniYou.style.transform = `rotate(${cam.yaw - player.yaw}rad)`;
+  miniNorth.style.transform = `rotate(${cam.yaw}rad) translateY(${2 - half}px) rotate(${-cam.yaw}rad)`;
+  // Goal in map space (right, ahead), pinned to the rim when it's out of range.
+  const rx = goal.x - x, rz = goal.z - z;
+  const k = half / MINI_HALF;
+  let gx = (rx * c - rz * s) * k;
+  let gy = (rx * s + rz * c) * k;
+  const len = Math.hypot(gx, gy);
+  const max = half - 14;
+  if (len > max) (gx *= max / len), (gy *= max / len);
+  miniGoal.style.transform = `translate(${gx}px, ${gy}px)`;
+}
+
 // ---------- loop ----------
 let arrived = false;
+let walkPhase = 0;
 const clock = new THREE.Clock();
 const lookAt = new THREE.Vector3();
 
@@ -400,6 +493,13 @@ function frame() {
 
   avatar.position.copy(player.pos);
   avatar.rotation.y = player.yaw;
+  if (!reducedMotion) {
+    if (moving) walkPhase += dt * 10;
+    const hop = moving ? Math.abs(Math.sin(walkPhase)) : 0;
+    const squash = moving ? (1 - hop) * 0.07 : 0.012 * Math.sin(clock.elapsedTime * 2.2);
+    blob.position.y = hop * 0.09;
+    blob.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+  }
 
   cam.shownPitch += (clearPitch(cam.pitch) - cam.shownPitch) * Math.min(1, dt * 4);
   placeCamera(camera.position, cam.shownPitch);
@@ -423,6 +523,7 @@ function frame() {
   }
 
   renderer.render(scene, camera);
+  renderMinimap();
   requestAnimationFrame(frame);
 }
 

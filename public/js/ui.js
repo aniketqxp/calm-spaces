@@ -1,6 +1,7 @@
-// All DOM work: floating direction banner, destination card, preference and survey sheets.
-import { METRICS, LEVELS, levelWord, evaluateFit, loadPrefs, savePrefs } from './metrics.js';
+// All DOM work: direction banner, space forecast card, preference and survey sheets.
+import { METRICS, levelWord, evaluateFit, loadPrefs, savePrefs } from './metrics.js';
 import { ICONS } from './icons.js';
+import { mascot } from './mascot.js';
 
 const REPORT_COOLDOWN_MS = 15 * 60 * 1000;
 const VERDICT = {
@@ -10,12 +11,15 @@ const VERDICT = {
   maybe: 'Could work',
   poor: 'Not a fit now',
 };
+const VERDICT_ICON = { none: 'sliders', unknown: 'clock', good: 'check', maybe: 'question', poor: 'warn' };
 const VERDICT_LONG = {
-  unknown: 'No one has reported on this space in the last hour, so we can’t tell yet.',
+  none: 'Pick what suits you and I’ll tell you how this space matches.',
+  unknown: 'No one has reported on this space in the last hour, so I can’t tell yet.',
   good: 'Good fit for you right now',
   maybe: 'Could work for you',
   poor: 'Probably not a good fit right now',
 };
+const MOOD = { none: 'happy', unknown: 'neutral', good: 'happy', maybe: 'neutral', poor: 'sad' };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -23,7 +27,25 @@ const el = (tag, props = {}, ...children) => {
   node.append(...children);
   return node;
 };
-const icon = (name) => el('span', { className: 'icon', innerHTML: ICONS[name] });
+const icon = (name, className = 'icon') => el('span', { className, innerHTML: ICONS[name] });
+
+// One fieldset per metric with a 3-way icon picker; shared by preferences and the survey.
+function metricPicker(m, { name, value, required, onChange }) {
+  return el(
+    'fieldset',
+    { className: `metric-row m-${m.key}` },
+    el('legend', {}, el('span', { className: 'metric-label' }, icon(m.key, 'tile-icon'), m.label)),
+    el(
+      'div',
+      { className: 'choices' },
+      ...m.levels.map((word, i) => {
+        const input = el('input', { type: 'radio', name, value: i + 1, required, checked: value === i + 1 });
+        if (onChange) input.addEventListener('change', onChange);
+        return el('label', {}, input, el('span', { className: 'icon', innerHTML: ICONS[`${m.key}${i + 1}`] }), word);
+      })
+    )
+  );
+}
 
 export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen }) {
   let summary = null;
@@ -31,7 +53,10 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   const lastReportKey = `calmspaces.lastReport.${location.id}`;
 
   $('loc-name').textContent = location.name;
-  document.title = `${location.name} · Calm Spaces`;
+  document.title = `${location.name} · atmo`;
+  $('loc-pin').innerHTML = ICONS.pin;
+  $('report-clock').innerHTML = ICONS.clock;
+  $('survey-eyebrow-icon').innerHTML = ICONS.rate;
   $('prefs-btn').innerHTML = ICONS.sliders;
   $('rate-btn').innerHTML = ICONS.rate;
 
@@ -55,19 +80,28 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   // ----- GO button -----
   $('go-btn').addEventListener('click', onToggleGuide);
   function setGuiding(on) {
-    $('go-btn').textContent = on ? 'STOP' : 'GO';
+    $('go-btn').innerHTML = `${ICONS[on ? 'stop' : 'walk']}<span>${on ? 'STOP' : 'GO'}</span>`;
     $('go-btn').setAttribute('aria-pressed', String(on));
     $('go-btn').setAttribute('aria-label', on ? 'Stop guiding' : 'Guide me there');
   }
 
-  // ----- live conditions chips -----
+  // ----- space forecast tiles -----
   function renderConditions() {
     const has = summary?.count > 0;
-    $('chips').replaceChildren(
+    $('tiles').replaceChildren(
       ...METRICS.map((m) => {
-        const chip = el('span', { className: 'chip', title: m.label }, icon(m.key), has ? levelWord(m, summary[m.key]) : '—');
-        chip.setAttribute('aria-label', `${m.label}: ${has ? levelWord(m, summary[m.key]) : 'no reports'}`);
-        return chip;
+        const word = has ? levelWord(m, summary[m.key]) : '—';
+        const level = has ? Math.min(3, Math.max(1, Math.round(summary[m.key]))) : '';
+        const tile = el(
+          'div',
+          { className: `tile m-${m.key}` },
+          icon(has ? `${m.key}${level}` : m.key, 'tile-icon'),
+          el('strong', { textContent: word }),
+          el('small', { textContent: m.label })
+        );
+        if (!has) tile.dataset.empty = '';
+        tile.setAttribute('aria-label', `${m.label}: ${has ? word : 'no reports'}`);
+        return tile;
       })
     );
     if (!has) {
@@ -78,20 +112,25 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
     }
   }
 
-  // ----- fit (phase 2) -----
+  // ----- fit -----
   function renderFit() {
     const fit = prefs ? evaluateFit(summary, prefs) : { verdict: 'none', parts: [] };
     $('fit-pill').dataset.verdict = fit.verdict;
-    $('fit-pill').textContent = VERDICT[fit.verdict];
+    $('fit-pill').innerHTML = `${ICONS[VERDICT_ICON[fit.verdict]]}<span>${VERDICT[fit.verdict]}</span>`;
+    $('fit-pill').querySelector('svg').classList.add('icon');
 
     const detail = $('fit-detail');
     detail.dataset.verdict = fit.verdict;
-    if (fit.verdict === 'none') return detail.replaceChildren();
-    detail.replaceChildren(
-      el('p', { className: 'verdict', textContent: VERDICT_LONG[fit.verdict] }),
-      ...(fit.parts.length
-        ? [el('ul', {}, ...fit.parts.map((p) => el('li', {}, el('strong', { textContent: `${p.metric.label}: ` }), p.note)))]
-        : [])
+    detail.innerHTML = mascot(MOOD[fit.verdict]);
+    detail.append(
+      el(
+        'div',
+        {},
+        el('p', { className: 'verdict', textContent: VERDICT_LONG[fit.verdict] }),
+        ...(fit.parts.length
+          ? [el('ul', {}, ...fit.parts.map((p) => el('li', {}, el('strong', { textContent: `${p.metric.label}: ` }), p.note)))]
+          : [])
+      )
     );
   }
 
@@ -105,52 +144,25 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   $('prefs-btn').addEventListener('click', () => openSheet(prefsSheet));
   $('fit-pill').addEventListener('click', () => openSheet(prefsSheet));
   $('prefs-done').addEventListener('click', () => prefsSheet.close());
-  $('prefs-loc').textContent = location.name;
 
-  const draftPrefs = () => Object.fromEntries(METRICS.map((m) => [m.key, Number($(`pref-${m.key}`).value)]));
+  const draftPrefs = () =>
+    Object.fromEntries(
+      METRICS.map((m) => [m.key, Number(prefsSheet.querySelector(`input[name="pref-${m.key}"]:checked`)?.value ?? m.defaultPref)])
+    );
+  const onPrefChange = () => {
+    prefs = draftPrefs();
+    savePrefs(prefs);
+    renderFit();
+  };
   $('prefs-fields').replaceChildren(
-    ...METRICS.map((m) => {
-      const value = prefs?.[m.key] ?? m.defaultPref;
-      const output = el('output', { textContent: levelWord(m, value) });
-      const input = el('input', { type: 'range', id: `pref-${m.key}`, min: 1, max: LEVELS, step: 1, value });
-      input.setAttribute('aria-valuetext', levelWord(m, value));
-      input.addEventListener('input', () => {
-        const word = levelWord(m, input.value);
-        output.textContent = word;
-        input.setAttribute('aria-valuetext', word);
-        prefs = draftPrefs();
-        savePrefs(prefs);
-        renderFit();
-      });
-      return el(
-        'div',
-        { className: 'pref' },
-        el('label', { htmlFor: input.id }, icon(m.key), el('span', { textContent: m.label }), output),
-        input
-      );
-    })
+    ...METRICS.map((m) => metricPicker(m, { name: `pref-${m.key}`, value: prefs?.[m.key] ?? m.defaultPref, onChange: onPrefChange }))
   );
 
   // ----- survey sheet -----
   const survey = $('survey');
   const form = $('survey-form');
   $('survey-title').textContent = `How is ${location.name} right now?`;
-  $('survey-fields').replaceChildren(
-    ...METRICS.map((m) =>
-      el(
-        'fieldset',
-        {},
-        el('legend', {}, icon(m.key), m.label),
-        el(
-          'div',
-          { className: 'choices' },
-          ...m.levels.map((word, i) =>
-            el('label', {}, el('input', { type: 'radio', name: m.key, value: i + 1, required: true }), el('span', { textContent: word }))
-          )
-        )
-      )
-    )
-  );
+  $('survey-fields').replaceChildren(...METRICS.map((m) => metricPicker(m, { name: m.key, required: true })));
 
   function openSurvey() {
     form.reset();
@@ -185,7 +197,7 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   }
 
   function toast(text) {
-    $('toast').textContent = text;
+    $('toast').replaceChildren(icon('heart'), text);
     $('toast').hidden = false;
     setTimeout(() => ($('toast').hidden = true), 3500);
   }
@@ -196,6 +208,7 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
     renderFit();
   }
 
+  setGuiding(false);
   renderConditions();
   renderFit();
   return { setDirections, setGuiding, setArrived, setSummary };

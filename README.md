@@ -81,13 +81,16 @@ once loaded, and needs no change to the rest of the app.
 
 ```
 public/
-  index.html, styles.css     UI shell + design tokens (restyle everything from :root)
+  index.html, styles.css     UI shell + atmo design tokens (restyle everything from :root)
   config/locations.json      model URL, start point, destinations + routes
-  js/main.js                 scene, third-person camera, movement, route overlay, directions, arrival
+  js/main.js                 scene, third-person camera, blob avatar, movement, route overlay,
+                             rotating minimap, directions, arrival
   js/placeholder.js          grey-box floor plan (edit AREAS to change the layout)
-  js/ui.js                   floating banner + card, survey and preference sheets
+  js/ui.js                   direction banner, space forecast card, survey and preference sheets
   js/joystick.js             on-screen touch/mouse joystick
-  js/icons.js                inline SVG icons
+  js/icons.js                inline Phosphor icons (MIT, phosphoricons.com)
+  js/mascot.js               the atmo blob SVG; its face follows the fit verdict
+  assets/mascot.svg          the same blob as a file, for the splash and favicon
   js/metrics.js              the 3 variables, their wording, fit scoring
 functions/api/reports.js     GET summary / POST report (D1)
 ```
@@ -95,6 +98,6 @@ functions/api/reports.js     GET summary / POST report (D1)
 ## Tuning knobs
 
 - Rolling window: `WINDOW_MS` in `functions/api/reports.js`
-- Fit rule: `evaluateFit` in `js/metrics.js` (within 1 level = fine, 2 = "could work", 3+ = not a fit)
+- Fit rule: `evaluateFit` in `js/metrics.js` (within half a level = good, under 1.5 = "could work", otherwise not a fit)
 - Re-survey cooldown: `REPORT_COOLDOWN_MS` in `js/ui.js`
-- Walk speed, camera distance, follow rate, off-route distance: top of `js/main.js`
+- Walk speed, camera distance, follow rate, off-route distance, minimap range (`MINI_HALF`): top of `js/main.js`
