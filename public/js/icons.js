@@ -4,6 +4,9 @@ const svg = (body) =>
   `<svg viewBox="0 0 256 256" width="24" height="24" fill="currentColor" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  // Hand-drawn in the same 256 grid (not Phosphor): speaker on / off.
+  speaker: svg('<path d="M44 96h40l60-52v168l-60-52H44a12 12 0 0 1-12-12v-40a12 12 0 0 1 12-12Z"/><path d="M180 100a40 40 0 0 1 0 56M206 74a76 76 0 0 1 0 108" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>'),
+  speakerOff: svg('<path d="M44 96h40l60-52v168l-60-52H44a12 12 0 0 1-12-12v-40a12 12 0 0 1 12-12Z"/><path d="M180 104l48 48m0-48-48 48" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>'),
   straight: svg('<path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"/>'),
   right: svg('<path d="M232.49,112.49l-48,48a12,12,0,0,1-17-17L195,116H128a84.09,84.09,0,0,0-84,84,12,12,0,0,1-24,0A108.12,108.12,0,0,1,128,92h67L167.51,64.48a12,12,0,0,1,17-17l48,48A12,12,0,0,1,232.49,112.49Z"/>'),
   left: svg('<path d="M236,200a12,12,0,0,1-24,0,84.09,84.09,0,0,0-84-84H61l27.52,27.51a12,12,0,0,1-17,17l-48-48a12,12,0,0,1,0-17l48-48a12,12,0,0,1,17,17L61,92h67A108.12,108.12,0,0,1,236,200Z"/>'),

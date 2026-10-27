@@ -181,6 +181,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 }
 .fab svg { width: 24px; height: 24px; }
 .fab[hidden] { display: none; }
+#voice-btn[aria-pressed='true'] { background: var(--primary); color: var(--primary-ink); }
 .fab.go {
   width: 66px; height: 66px; gap: 0; align-content: center;
   background: linear-gradient(140deg, var(--primary), var(--primary-2)); color: var(--primary-ink);
@@ -269,6 +270,29 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .m-crowd .choices label:has(input:checked) svg { color: var(--crowd); }
 .m-light .choices label:has(input:checked) svg { color: var(--light); }
 .choices label:has(input:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* preference sliders: track runs from the metric's pastel to its full colour */
+.pref-word { margin-left: auto; font-weight: 700; color: var(--c); }
+.slider-row { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.slider-row .icon svg { width: 20px; height: 20px; }
+.m-noise { --c: var(--noise); --c-bg: var(--noise-bg); }
+.m-crowd { --c: var(--crowd); --c-bg: var(--crowd-bg); }
+.m-light { --c: var(--light); --c-bg: var(--light-bg); }
+.pref-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px; margin: 0; background: transparent; cursor: pointer; }
+.pref-range::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--c-bg), var(--c));
+}
+.pref-range::-moz-range-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--c-bg), var(--c)); }
+.pref-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%;
+  background: var(--surface); border: 4px solid var(--c); box-shadow: var(--shadow);
+}
+.pref-range::-moz-range-thumb {
+  width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 4px solid var(--c); box-shadow: var(--shadow);
+}
+.pref-range:focus-visible { outline: none; }
+.pref-range:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--primary); outline-offset: 2px; }
+.pref-range:focus-visible::-moz-range-thumb { outline: 3px solid var(--primary); outline-offset: 2px; }
 
 /* mascot cards */
 .fit-card, .helper-card {

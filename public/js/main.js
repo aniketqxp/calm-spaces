@@ -302,10 +302,10 @@ function directions() {
   }
   const next = prog.segment + 1;
   if (next === path.length - 1) {
-    return { kind: 'straight', title: `${destination.name} ahead`, sub: `in ${metres(prog.toNext)}`, remaining: prog.remaining };
+    return { kind: 'straight', title: `${destination.name} ahead`, sub: `in ${metres(prog.toNext)}`, toNext: prog.toNext, remaining: prog.remaining };
   }
   const turn = turnAt(next);
-  return { kind: turn, title: TURN_TEXT[turn], sub: `in ${metres(prog.toNext)}`, remaining: prog.remaining };
+  return { kind: turn, title: TURN_TEXT[turn], sub: `in ${metres(prog.toNext)}`, toNext: prog.toNext, remaining: prog.remaining };
 }
 
 // ---------- guided walk ----------

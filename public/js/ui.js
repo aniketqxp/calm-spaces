@@ -1,7 +1,8 @@
 // All DOM work: direction banner, space forecast card, preference and survey sheets.
-import { METRICS, levelWord, evaluateFit, loadPrefs, savePrefs } from './metrics.js';
+import { METRICS, LEVELS, PREF_STEP, levelWord, prefWord, evaluateFit, loadPrefs, savePrefs } from './metrics.js';
 import { ICONS } from './icons.js';
 import { mascot } from './mascot.js';
+import { createVoice } from './voice.js';
 
 const REPORT_COOLDOWN_MS = 15 * 60 * 1000;
 const VERDICT = {
@@ -29,7 +30,7 @@ const el = (tag, props = {}, ...children) => {
 };
 const icon = (name, className = 'icon') => el('span', { className, innerHTML: ICONS[name] });
 
-// One fieldset per metric with a 3-way icon picker; shared by preferences and the survey.
+// Survey: one fieldset per metric with a 3-way icon picker — quick to tap on arrival.
 function metricPicker(m, { name, value, required, onChange }) {
   return el(
     'fieldset',
@@ -47,6 +48,27 @@ function metricPicker(m, { name, value, required, onChange }) {
   );
 }
 
+// Preferences: what suits you is relative, so it's a finer 5-step slider between
+// the quiet / empty / dim end and the loud / busy / bright end.
+function prefSlider(m, value, onChange) {
+  const id = `pref-${m.key}`;
+  const output = el('output', { className: 'pref-word', htmlFor: id, textContent: prefWord(m, value) });
+  const input = el('input', { type: 'range', className: 'pref-range', id, min: 1, max: LEVELS, step: PREF_STEP, value });
+  input.setAttribute('aria-valuetext', prefWord(m, value));
+  input.addEventListener('input', () => {
+    const word = prefWord(m, input.value);
+    output.textContent = word;
+    input.setAttribute('aria-valuetext', word);
+    onChange();
+  });
+  return el(
+    'div',
+    { className: `metric-row m-${m.key}` },
+    el('label', { className: 'metric-label', htmlFor: id }, icon(m.key, 'tile-icon'), m.label, output),
+    el('div', { className: 'slider-row' }, icon(`${m.key}1`), input, icon(`${m.key}3`))
+  );
+}
+
 export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen }) {
   let summary = null;
   let prefs = loadPrefs();
@@ -59,10 +81,12 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   $('survey-eyebrow-icon').innerHTML = ICONS.rate;
   $('prefs-btn').innerHTML = ICONS.sliders;
   $('rate-btn').innerHTML = ICONS.rate;
+  const voice = createVoice($('voice-btn'), location.name);
 
   // ----- direction banner -----
   let lastBanner = '';
-  function setDirections({ kind, title, sub, remaining }) {
+  function setDirections(dir) {
+    const { kind, title, sub, remaining } = dir;
     const key = kind + title + sub;
     if (key !== lastBanner) {
       lastBanner = key;
@@ -71,6 +95,7 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
       $('banner-title').textContent = title;
       $('banner-sub').textContent = sub;
     }
+    voice.update(dir);
     const meta = [location.building, remaining > 0 ? `${Math.round(remaining)} m away` : 'You’re here']
       .filter(Boolean)
       .join(' · ');
@@ -145,17 +170,14 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   $('fit-pill').addEventListener('click', () => openSheet(prefsSheet));
   $('prefs-done').addEventListener('click', () => prefsSheet.close());
 
-  const draftPrefs = () =>
-    Object.fromEntries(
-      METRICS.map((m) => [m.key, Number(prefsSheet.querySelector(`input[name="pref-${m.key}"]:checked`)?.value ?? m.defaultPref)])
-    );
+  const draftPrefs = () => Object.fromEntries(METRICS.map((m) => [m.key, Number($(`pref-${m.key}`).value)]));
   const onPrefChange = () => {
     prefs = draftPrefs();
     savePrefs(prefs);
     renderFit();
   };
   $('prefs-fields').replaceChildren(
-    ...METRICS.map((m) => metricPicker(m, { name: `pref-${m.key}`, value: prefs?.[m.key] ?? m.defaultPref, onChange: onPrefChange }))
+    ...METRICS.map((m) => prefSlider(m, prefs?.[m.key] ?? m.defaultPref, onPrefChange))
   );
 
   // ----- survey sheet -----

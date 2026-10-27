@@ -1,10 +1,13 @@
 // The three crowdsourced variables, their 1-3 wording, and preference matching.
+// Reports are a quick 3-way pick; preferences are relative, so they get a finer
+// 5-step slider in half levels on the same 1-3 scale (prefLevels).
 
 export const METRICS = [
   {
     key: 'noise',
     label: 'Noise',
-    levels: ['Quiet', 'Some chatter', 'Loud'],
+    levels: ['Quiet', 'Some buzz', 'Loud'],
+    prefLevels: ['Quiet', 'Low buzz', 'Some buzz', 'Lively', 'Loud'],
     more: 'louder',
     less: 'quieter',
     defaultPref: 1,
@@ -13,6 +16,7 @@ export const METRICS = [
     key: 'crowd',
     label: 'Crowd',
     levels: ['Empty', 'Some people', 'Busy'],
+    prefLevels: ['Empty', 'A few people', 'Some people', 'Fairly busy', 'Busy'],
     more: 'busier',
     less: 'emptier',
     defaultPref: 1,
@@ -21,6 +25,7 @@ export const METRICS = [
     key: 'light',
     label: 'Brightness',
     levels: ['Dim', 'Moderate', 'Bright'],
+    prefLevels: ['Dim', 'Soft', 'Moderate', 'Well lit', 'Bright'],
     more: 'brighter',
     less: 'dimmer',
     defaultPref: 2,
@@ -28,9 +33,13 @@ export const METRICS = [
 ];
 
 export const LEVELS = 3;
+export const PREF_STEP = 0.5;
 
 export const levelWord = (metric, value) =>
   metric.levels[Math.min(LEVELS - 1, Math.max(0, Math.round(value) - 1))];
+
+export const prefWord = (metric, value) =>
+  metric.prefLevels[Math.min(metric.prefLevels.length - 1, Math.max(0, Math.round((value - 1) / PREF_STEP)))];
 
 // Preferences are a target level, not a maximum: someone who studies best with a
 // few people around (body doubling) should hear that an empty room is "emptier

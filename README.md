@@ -18,6 +18,7 @@ student's own preferences.
 | 3D | Three.js 0.160 (CDN, no build step) | Loads the UE5 export as a `.glb` |
 | Hosting | Cloudflare Pages | Free, global CDN, one deploy for site + API |
 | API | Pages Functions: `functions/api/reports.js` | `GET/POST /api/reports` |
+| Voice | Pages Function `functions/api/tts.js` → ElevenLabs | `GET /api/tts?kind=right&m=15` (fixed phrases only) |
 | Data | Cloudflare D1 (SQLite) | The 1-hour expiry is just `WHERE created_at > now - 1h` |
 
 ## Run locally
@@ -93,6 +94,7 @@ public/
   assets/mascot.svg          the same blob as a file, for the splash and favicon
   js/metrics.js              the 3 variables, their wording, fit scoring
 functions/api/reports.js     GET summary / POST report (D1)
+functions/api/tts.js         ElevenLabs proxy; needs the ELEVENLABS_API_KEY secret (.dev.vars locally)
 ```
 
 ## Tuning knobs
