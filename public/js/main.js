@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildPlaceholder } from './placeholder.js';
+import { parseMap, cellCenter } from './floorplan.js';
+import { getPlayer } from './player.js';
 import { createJoystick } from './joystick.js';
 import { createUI } from './ui.js';
 import { ICONS } from './icons.js';
@@ -10,9 +12,8 @@ const BODY_RADIUS = 0.35;
 const CAM_DISTANCE = 6.5;
 const CAM_FOLLOW_RATE = 1.6; // how quickly the camera swings back behind the walker
 const OFF_PATH_DISTANCE = 3;
-const POLL_MS = 30_000;
+const POLL_MS = 10_000; // quick enough that a room full of reports shows up almost at once
 const ROUTE_COLOR = 0x3d6fe0;
-const AVATAR_COLOR = 0x8fb2f8;
 const MINI_HALF = 11; // metres from the minimap's centre to its rim
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -20,8 +21,12 @@ const loading = document.getElementById('loading');
 const loadingStatus = document.getElementById('loading-status');
 
 // ---------- config ----------
+// go.html?to=<location id>
 const config = await fetch('config/locations.json').then((r) => r.json());
-const destination = config.locations[0];
+const wanted = new URLSearchParams(location.search).get('to');
+const destination = config.locations.find((l) => l.id === wanted) ?? config.locations[0];
+const plan = parseMap(destination.map);
+const player = getPlayer();
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('scene');
@@ -51,7 +56,10 @@ new ResizeObserver(resize).observe(canvas);
 
 // ---------- world ----------
 let world;
-let path = destination.path.map(([x, z]) => new THREE.Vector3(x, 0, z));
+let path = plan.route.map((cell) => {
+  const [x, z] = cellCenter(cell);
+  return new THREE.Vector3(x, 0, z);
+});
 
 if (config.model?.url) {
   loadingStatus.textContent = 'Loading campus model…';
@@ -69,7 +77,7 @@ if (config.model?.url) {
   const fromModel = waypointsFromModel(world, destination.id);
   if (fromModel.length >= 2) path = fromModel;
 } else {
-  world = buildPlaceholder();
+  world = buildPlaceholder(plan);
 }
 scene.add(world);
 
@@ -152,14 +160,14 @@ routeGroup.add(goalDot);
 scene.add(routeGroup);
 
 // ---------- walker (third-person avatar) ----------
-// The atmo blob: a gumdrop lathe with a face pointing -Z (yaw 0 = forward).
+// The SpaceSense blob: a gumdrop lathe with a face pointing -Z (yaw 0 = forward).
 const avatar = new THREE.Group();
 const blob = new THREE.Group(); // bobs and squashes while walking
 const blobProfile = [[0, 0], [0.32, 0.01], [0.41, 0.1], [0.43, 0.28], [0.4, 0.5], [0.32, 0.74], [0.2, 0.94], [0.08, 1.06], [0, 1.09]];
 blob.add(
   new THREE.Mesh(
     new THREE.LatheGeometry(new THREE.SplineCurve(blobProfile.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(28), 40),
-    new THREE.MeshStandardMaterial({ color: AVATAR_COLOR, roughness: 0.4 })
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(player.color).lerp(new THREE.Color(0xffffff), 0.25), roughness: 0.4 })
   )
 );
 const faceMat = new THREE.MeshBasicMaterial({ color: 0x1d2f5e });
@@ -196,12 +204,12 @@ avatar.add(heading);
 avatar.traverse((o) => o.layers.set(2));
 scene.add(avatar);
 
-const start = config.start;
-const player = {
-  pos: new THREE.Vector3(start.position[0], 0, start.position[2]),
-  yaw: Math.atan2(-start.facing[0], -start.facing[2]),
+// Start at the route's first point, facing along it.
+const walker = {
+  pos: path[0].clone(),
+  yaw: Math.atan2(-(path[1].x - path[0].x), -(path[1].z - path[0].z)),
 };
-const cam = { yaw: player.yaw, pitch: 0.85, shownPitch: 0.85, manualUntil: 0 };
+const cam = { yaw: walker.yaw, pitch: 0.85, shownPitch: 0.85, manualUntil: 0 };
 
 // ---------- input ----------
 const stick = createJoystick(document.getElementById('joystick'), document.getElementById('joystick-knob'));
@@ -252,16 +260,16 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function tryMove(dx, dz) {
   for (const [axis, d] of [['x', dx], ['z', dz]]) {
     if (!d) continue;
-    rayOrigin.copy(player.pos).setY(0.5);
+    rayOrigin.copy(walker.pos).setY(0.5);
     rayDir.set(0, 0, 0)[axis] = Math.sign(d);
     ray.set(rayOrigin, rayDir);
     ray.far = Math.abs(d) + BODY_RADIUS;
-    if (ray.intersectObject(world, true).length === 0) player.pos[axis] += d;
+    if (ray.intersectObject(world, true).length === 0) walker.pos[axis] += d;
   }
 }
 
 function faceToward(dx, dz, dt, rate = 10) {
-  player.yaw += wrapAngle(Math.atan2(-dx, -dz) - player.yaw) * Math.min(1, dt * rate);
+  walker.yaw += wrapAngle(Math.atan2(-dx, -dz) - walker.yaw) * Math.min(1, dt * rate);
 }
 
 // ---------- path math ----------
@@ -293,8 +301,8 @@ const TURN_TEXT = { right: 'Turn right', left: 'Turn left', straight: 'Continue 
 const metres = (d) => `${Math.max(1, Math.round(d))} m`;
 
 function directions() {
-  const prog = progressAlongPath(player.pos);
-  if (player.pos.distanceTo(goal) <= destination.arrivalRadius) {
+  const prog = progressAlongPath(walker.pos);
+  if (walker.pos.distanceTo(goal) <= destination.arrivalRadius) {
     return { kind: 'arrive', title: 'You’ve arrived', sub: destination.name, remaining: 0 };
   }
   if (prog.dist > OFF_PATH_DISTANCE) {
@@ -311,7 +319,7 @@ function directions() {
 // ---------- guided walk ----------
 const guide = { active: false, targets: [] };
 function startGuide() {
-  const prog = progressAlongPath(player.pos);
+  const prog = progressAlongPath(walker.pos);
   guide.targets = [prog.point, ...path.slice(prog.segment + 1)];
   guide.active = true;
   ui.setGuiding(true);
@@ -324,28 +332,31 @@ function stopGuide() {
 function updateGuide(dt) {
   const target = guide.targets[0];
   if (!target) return stopGuide();
-  const to = new THREE.Vector3().subVectors(target, player.pos).setY(0);
+  const to = new THREE.Vector3().subVectors(target, walker.pos).setY(0);
   const dist = to.length();
   if (dist < 0.1) {
     guide.targets.shift();
     return;
   }
   faceToward(to.x, to.z, dt, reducedMotion ? 4 : 7);
-  player.pos.addScaledVector(to.normalize(), Math.min(dist, WALK_SPEED * dt));
+  walker.pos.addScaledVector(to.normalize(), Math.min(dist, WALK_SPEED * dt));
 }
 
 // ---------- UI + data ----------
 const ui = createUI({
   location: destination,
+  player,
   onToggleGuide: () => (guide.active ? stopGuide() : startGuide()),
   onSubmitReport: async (values) => {
     const res = await fetch('api/reports', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locationId: destination.id, ...values }),
+      body: JSON.stringify({ locationId: destination.id, player, ...values }),
     });
     if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
-    ui.setSummary(await res.json());
+    const result = await res.json();
+    ui.setSummary(result.summary);
+    return result;
   },
   onDialogOpen: () => {
     keys.clear();
@@ -382,9 +393,9 @@ function updateTag() {
 function placeCamera(out, pitch) {
   const horiz = CAM_DISTANCE * Math.cos(pitch);
   return out.set(
-    player.pos.x + Math.sin(cam.yaw) * horiz,
+    walker.pos.x + Math.sin(cam.yaw) * horiz,
     1 + CAM_DISTANCE * Math.sin(pitch),
-    player.pos.z + Math.cos(cam.yaw) * horiz
+    walker.pos.z + Math.cos(cam.yaw) * horiz
   );
 }
 
@@ -394,7 +405,7 @@ function placeCamera(out, pitch) {
 const camProbe = new THREE.Vector3();
 const camHead = new THREE.Vector3();
 function clearPitch(pitch) {
-  camHead.copy(player.pos).setY(0.3); // ankle height, so the whole body stays in view
+  camHead.copy(walker.pos).setY(0.3); // ankle height, so the whole body stays in view
   for (let p = pitch; p < 1.5; p += 0.08) {
     placeCamera(camProbe, p).sub(camHead);
     const dist = camProbe.length();
@@ -434,7 +445,7 @@ world.traverse((o) => {
 });
 
 function renderMinimap() {
-  const { x, z } = player.pos;
+  const { x, z } = walker.pos;
   const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
   // Looking straight down with "up" = where the follow camera faces, so ahead is always up.
   miniCam.position.set(x, 50, z);
@@ -448,7 +459,7 @@ function renderMinimap() {
   scene.fog = fog;
 
   const half = miniCanvas.clientWidth / 2;
-  miniYou.style.transform = `rotate(${cam.yaw - player.yaw}rad)`;
+  miniYou.style.transform = `rotate(${cam.yaw - walker.yaw}rad)`;
   miniNorth.style.transform = `rotate(${cam.yaw}rad) translateY(${2 - half}px) rotate(${-cam.yaw}rad)`;
   // Goal in map space (right, ahead), pinned to the rim when it's out of range.
   const rx = goal.x - x, rz = goal.z - z;
@@ -488,11 +499,11 @@ function frame() {
 
   const moving = guide.active || input.mag > 0;
   if (moving && performance.now() > cam.manualUntil) {
-    cam.yaw += wrapAngle(player.yaw - cam.yaw) * Math.min(1, dt * CAM_FOLLOW_RATE);
+    cam.yaw += wrapAngle(walker.yaw - cam.yaw) * Math.min(1, dt * CAM_FOLLOW_RATE);
   }
 
-  avatar.position.copy(player.pos);
-  avatar.rotation.y = player.yaw;
+  avatar.position.copy(walker.pos);
+  avatar.rotation.y = walker.yaw;
   if (!reducedMotion) {
     if (moving) walkPhase += dt * 10;
     const hop = moving ? Math.abs(Math.sin(walkPhase)) : 0;
@@ -503,7 +514,7 @@ function frame() {
 
   cam.shownPitch += (clearPitch(cam.pitch) - cam.shownPitch) * Math.min(1, dt * 4);
   placeCamera(camera.position, cam.shownPitch);
-  lookAt.set(player.pos.x - Math.sin(cam.yaw) * 2, 0.8, player.pos.z - Math.cos(cam.yaw) * 2);
+  lookAt.set(walker.pos.x - Math.sin(cam.yaw) * 2, 0.8, walker.pos.z - Math.cos(cam.yaw) * 2);
   camera.lookAt(lookAt);
 
   if (!reducedMotion) chevronMat.opacity = 0.75 + 0.2 * Math.sin(clock.elapsedTime * 2.5);
@@ -512,7 +523,7 @@ function frame() {
   ui.setDirections(dir);
   updateTag();
 
-  const dist = player.pos.distanceTo(goal);
+  const dist = walker.pos.distanceTo(goal);
   if (dist <= destination.arrivalRadius && !arrived) {
     arrived = true;
     stopGuide();

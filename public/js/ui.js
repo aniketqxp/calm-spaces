@@ -1,10 +1,13 @@
-// All DOM work: direction banner, space forecast card, preference and survey sheets.
-import { METRICS, LEVELS, PREF_STEP, levelWord, prefWord, evaluateFit, loadPrefs, savePrefs } from './metrics.js';
+// All DOM work on the navigation page: direction banner, the collapsible space
+// forecast, and the preference, survey and fit sheets.
+import { METRICS, POINTS_PER_METRIC, levelWord, evaluateFit, loadPrefs, conditions } from './metrics.js';
 import { ICONS } from './icons.js';
 import { mascot } from './mascot.js';
 import { createVoice } from './voice.js';
+import { $, el, icon, meter, metricPicker, mountPrefs, safeGet, safeSet, toast } from './controls.js';
 
 const REPORT_COOLDOWN_MS = 15 * 60 * 1000;
+const FORECAST_OPEN_KEY = 'calmspaces.forecastOpen';
 const VERDICT = {
   none: 'Set preferences',
   unknown: 'No data yet',
@@ -22,66 +25,39 @@ const VERDICT_LONG = {
 };
 const MOOD = { none: 'happy', unknown: 'neutral', good: 'happy', maybe: 'neutral', poor: 'sad' };
 
-const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
-const icon = (name, className = 'icon') => el('span', { className, innerHTML: ICONS[name] });
-
-// Survey: one fieldset per metric with a 3-way icon picker — quick to tap on arrival.
-function metricPicker(m, { name, value, required, onChange }) {
-  return el(
-    'fieldset',
-    { className: `metric-row m-${m.key}` },
-    el('legend', {}, el('span', { className: 'metric-label' }, icon(m.key, 'tile-icon'), m.label)),
-    el(
-      'div',
-      { className: 'choices' },
-      ...m.levels.map((word, i) => {
-        const input = el('input', { type: 'radio', name, value: i + 1, required, checked: value === i + 1 });
-        if (onChange) input.addEventListener('change', onChange);
-        return el('label', {}, input, el('span', { className: 'icon', innerHTML: ICONS[`${m.key}${i + 1}`] }), word);
-      })
-    )
-  );
-}
-
-// Preferences: what suits you is relative, so it's a finer 5-step slider between
-// the quiet / empty / dim end and the loud / busy / bright end.
-function prefSlider(m, value, onChange) {
-  const id = `pref-${m.key}`;
-  const output = el('output', { className: 'pref-word', htmlFor: id, textContent: prefWord(m, value) });
-  const input = el('input', { type: 'range', className: 'pref-range', id, min: 1, max: LEVELS, step: PREF_STEP, value });
-  input.setAttribute('aria-valuetext', prefWord(m, value));
-  input.addEventListener('input', () => {
-    const word = prefWord(m, input.value);
-    output.textContent = word;
-    input.setAttribute('aria-valuetext', word);
-    onChange();
-  });
-  return el(
-    'div',
-    { className: `metric-row m-${m.key}` },
-    el('label', { className: 'metric-label', htmlFor: id }, icon(m.key, 'tile-icon'), m.label, output),
-    el('div', { className: 'slider-row' }, icon(`${m.key}1`), input, icon(`${m.key}3`))
-  );
-}
-
-export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen }) {
+export function createUI({ location, player, onToggleGuide, onSubmitReport, onDialogOpen }) {
   let summary = null;
   let prefs = loadPrefs();
   const lastReportKey = `calmspaces.lastReport.${location.id}`;
+  const now = () => conditions(location, summary);
 
-  $('loc-name').textContent = location.name;
-  document.title = `${location.name} · atmo`;
+  $('loc-toggle-name').textContent = location.name;
+  document.title = `${location.name} · SpaceSense`;
   $('loc-pin').innerHTML = ICONS.pin;
+  $('loc-caret').innerHTML = ICONS.caret;
+  $('home-link').innerHTML = ICONS.back;
   $('report-clock').innerHTML = ICONS.clock;
   $('survey-eyebrow-icon').innerHTML = ICONS.rate;
   $('prefs-btn').innerHTML = ICONS.sliders;
   $('rate-btn').innerHTML = ICONS.rate;
   const voice = createVoice($('voice-btn'), location.name);
+
+  // ----- collapsible forecast -----
+  // Collapsed it's one line (name + fit), so the 3D view stays clear; the live
+  // banner above it keeps announcing directions either way.
+  const toggle = $('loc-toggle');
+  const setOpen = (open) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    $('forecast-body').hidden = !open;
+    $('forecast').classList.toggle('open', open);
+  };
+  const savedOpen = safeGet(FORECAST_OPEN_KEY);
+  setOpen(savedOpen === null ? matchMedia('(min-width: 760px)').matches : savedOpen === '1');
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    setOpen(open);
+    safeSet(FORECAST_OPEN_KEY, open ? '1' : '0');
+  });
 
   // ----- direction banner -----
   let lastBanner = '';
@@ -112,42 +88,39 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
 
   // ----- space forecast tiles -----
   function renderConditions() {
-    const has = summary?.count > 0;
+    const c = now();
     $('tiles').replaceChildren(
       ...METRICS.map((m) => {
-        const word = has ? levelWord(m, summary[m.key]) : '—';
-        const level = has ? Math.min(3, Math.max(1, Math.round(summary[m.key]))) : '';
+        const has = c[m.key] != null;
+        const word = has ? levelWord(m, c[m.key]) : '—';
+        const level = has ? Math.min(3, Math.max(1, Math.round(c[m.key]))) : '';
         const tile = el(
           'div',
           { className: `tile m-${m.key}` },
           icon(has ? `${m.key}${level}` : m.key, 'tile-icon'),
           el('strong', { textContent: word }),
+          meter(has ? c[m.key] : 0),
           el('small', { textContent: m.label })
         );
         if (!has) tile.dataset.empty = '';
-        tile.setAttribute('aria-label', `${m.label}: ${has ? word : 'no reports'}`);
+        tile.setAttribute('aria-label', `${m.label}: ${has ? `${word}, ${c[m.key].toFixed(1)} of 3` : 'no reports'}`);
         return tile;
       })
     );
-    if (!has) {
-      $('report-meta').textContent = 'No reports in the last hour';
+    if (!c.live) {
+      $('report-meta').textContent = 'Typical for this space · no reports in the last hour';
     } else {
-      const mins = Math.round((Date.now() - summary.lastReportAt) / 60000);
-      $('report-meta').textContent = `${summary.count} report${summary.count === 1 ? '' : 's'} · last hour · newest ${mins < 1 ? 'just now' : `${mins} min ago`}`;
+      const mins = Math.round((Date.now() - c.lastReportAt) / 60000);
+      $('report-meta').textContent = `Live · ${c.count} report${c.count === 1 ? '' : 's'} · newest ${mins < 1 ? 'just now' : `${mins} min ago`}`;
     }
   }
 
   // ----- fit -----
-  function renderFit() {
-    const fit = prefs ? evaluateFit(summary, prefs) : { verdict: 'none', parts: [] };
-    $('fit-pill').dataset.verdict = fit.verdict;
-    $('fit-pill').innerHTML = `${ICONS[VERDICT_ICON[fit.verdict]]}<span>${VERDICT[fit.verdict]}</span>`;
-    $('fit-pill').querySelector('svg').classList.add('icon');
-
-    const detail = $('fit-detail');
-    detail.dataset.verdict = fit.verdict;
-    detail.innerHTML = mascot(MOOD[fit.verdict]);
-    detail.append(
+  const fitNow = () => (prefs ? evaluateFit(now(), prefs) : { verdict: 'none', parts: [] });
+  function fitCard(node, fit) {
+    node.dataset.verdict = fit.verdict;
+    node.innerHTML = mascot(MOOD[fit.verdict], player.color);
+    node.append(
       el(
         'div',
         {},
@@ -158,36 +131,72 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
       )
     );
   }
+  function renderFit() {
+    const fit = fitNow();
+    $('fit-pill').dataset.verdict = fit.verdict;
+    $('fit-pill').innerHTML = `${ICONS[VERDICT_ICON[fit.verdict]]}<span>${VERDICT[fit.verdict]}</span>`;
+    $('fit-pill').querySelector('svg').classList.add('icon');
+    $('fit-pill').setAttribute('aria-label', `${VERDICT[fit.verdict]}. Open preferences`);
+    fitCard($('fit-detail'), fit);
+    if ($('fit-sheet').open) fitCard($('fit-result'), fit);
+  }
 
-  // ----- preferences sheet -----
-  const prefsSheet = $('prefs-sheet');
+  // ----- sheets -----
   const openSheet = (dialog) => {
     if (dialog.open) return;
     onDialogOpen?.();
     dialog.showModal();
   };
-  $('prefs-btn').addEventListener('click', () => openSheet(prefsSheet));
-  $('fit-pill').addEventListener('click', () => openSheet(prefsSheet));
-  $('prefs-done').addEventListener('click', () => prefsSheet.close());
 
-  const draftPrefs = () => Object.fromEntries(METRICS.map((m) => [m.key, Number($(`pref-${m.key}`).value)]));
-  const onPrefChange = () => {
-    prefs = draftPrefs();
-    savePrefs(prefs);
+  const prefsSheet = $('prefs-sheet');
+  const prefsForm = mountPrefs((p) => {
+    prefs = p;
     renderFit();
-  };
-  $('prefs-fields').replaceChildren(
-    ...METRICS.map((m) => prefSlider(m, prefs?.[m.key] ?? m.defaultPref, onPrefChange))
-  );
+  });
+  let afterPrefs = null; // set when the sheet is part of the post-report flow
+  function openPrefs({ intro } = {}) {
+    $('prefs-title').textContent = intro ? 'Now, what suits you?' : 'Your preferences';
+    $('prefs-sub').textContent = intro
+      ? 'Set what helps you focus and I’ll tell you if this space is a fit.'
+      : 'Tell us what helps you focus. Saved on this device only.';
+    openSheet(prefsSheet);
+  }
+  $('prefs-btn').addEventListener('click', () => openPrefs());
+  $('fit-pill').addEventListener('click', () => openPrefs());
+  $('prefs-done').addEventListener('click', () => {
+    prefsForm.commit();
+    prefsSheet.close();
+  });
+  prefsSheet.addEventListener('close', () => {
+    const next = afterPrefs;
+    afterPrefs = null;
+    next?.();
+  });
+
+  const fitSheet = $('fit-sheet');
+  function showFit() {
+    $('fit-sheet-title').textContent = location.name;
+    openSheet(fitSheet);
+    fitCard($('fit-result'), fitNow());
+  }
+  $('fit-done').addEventListener('click', () => fitSheet.close());
 
   // ----- survey sheet -----
+  // Every metric is optional and worth points on its own, so a quick partial report still counts.
   const survey = $('survey');
   const form = $('survey-form');
+  const submit = form.querySelector('[type="submit"]');
   $('survey-title').textContent = `How is ${location.name} right now?`;
-  $('survey-fields').replaceChildren(...METRICS.map((m) => metricPicker(m, { name: m.key, required: true })));
+  const picked = () => METRICS.filter((m) => new FormData(form).get(m.key));
+  const renderSubmit = () => {
+    const n = picked().length;
+    submit.textContent = n ? `Share · +${n * POINTS_PER_METRIC} pts` : 'Share';
+  };
+  $('survey-fields').replaceChildren(...METRICS.map((m) => metricPicker(m, { name: m.key, onChange: renderSubmit })));
 
   function openSurvey() {
     form.reset();
+    renderSubmit();
     $('survey-error').textContent = '';
     openSheet(survey);
   }
@@ -196,14 +205,23 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = new FormData(form);
-    const values = Object.fromEntries(METRICS.map((m) => [m.key, Number(data.get(m.key))]));
-    const submit = form.querySelector('[type="submit"]');
+    const values = Object.fromEntries(picked().map((m) => [m.key, Number(data.get(m.key))]));
+    if (!Object.keys(values).length) {
+      $('survey-error').textContent = 'Pick at least one — each one earns points.';
+      return;
+    }
     submit.disabled = true;
     try {
-      await onSubmitReport(values);
+      const { earned, points } = await onSubmitReport(values);
       safeSet(lastReportKey, String(Date.now()));
       survey.close();
-      toast('Thanks — that helps the next person.');
+      toast(`+${earned} points — ${points} total. Thanks!`, 'star');
+      // Then: preferences if this is their first time, and the verdict for this space.
+      if (prefs) showFit();
+      else {
+        afterPrefs = showFit;
+        openPrefs({ intro: true });
+      }
     } catch (err) {
       $('survey-error').textContent = `Couldn’t send that: ${err.message}. Try again?`;
     } finally {
@@ -218,12 +236,6 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
     if (Date.now() - last > REPORT_COOLDOWN_MS) openSurvey();
   }
 
-  function toast(text) {
-    $('toast').replaceChildren(icon('heart'), text);
-    $('toast').hidden = false;
-    setTimeout(() => ($('toast').hidden = true), 3500);
-  }
-
   function setSummary(s) {
     summary = s;
     renderConditions();
@@ -234,17 +246,4 @@ export function createUI({ location, onToggleGuide, onSubmitReport, onDialogOpen
   renderConditions();
   renderFit();
   return { setDirections, setGuiding, setArrived, setSummary };
-}
-
-function safeGet(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function safeSet(key, value) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {}
 }

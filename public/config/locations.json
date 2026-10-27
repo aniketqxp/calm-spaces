@@ -2,23 +2,161 @@
   "model": {
     "url": null,
     "scale": 1,
-    "_comment": "Set url to e.g. \"models/campus.glb\" to replace the placeholder hallway with the UE5 export. Coordinates are meters, Y-up (glTF convention)."
+    "_comment": "Set url to e.g. \"models/campus.glb\" to replace the grey-box floor plans with the UE5 export. Coordinates are meters, Y-up (glTF convention). Routes then come from WP_<locationId>_NN empties in the model."
   },
-  "start": {
-    "position": [4.5, 0, 30.75],
-    "facing": [0, 0, -1]
-  },
+  "_maps": "Each map is a text floor plan, one character per 1.5 m square; see js/floorplan.js for the legend. The route runs S -> 1 -> 2 ... -> G in straight lines. profile is the typical noise/crowd/light (1-3) when nobody has reported in the last hour.",
   "locations": [
+    {
+      "id": "marquee",
+      "name": "The Marquee",
+      "short": "Marquee",
+      "building": "TRAF · Main atrium",
+      "blurb": "Big bright atrium with long tables.",
+      "arrivalRadius": 3.5,
+      "profile": { "noise": 2.5, "crowd": 2.5, "light": 2.5 },
+      "map": [
+        "########################",
+        "#pRRRRRRRRRRRRRRRRRRRRp#",
+        "#RRtRRtRRtRRRRtRRtRRtRR#",
+        "#RRtRRtRRtRRRRtRRtRRtRR#",
+        "#RRRRRRRRRRRRRRRRRRRRRR#",
+        "#RRcRRRRRRRRGRRRRRRRcRR#",
+        "#RRcRRRRRRRRRRRRRRRRcRR#",
+        "#RRRRRRRRRRRRRRRRRRRRRR#",
+        "#RRtRRtRRRRRRRRRtRRtRRp#",
+        "#pRtRRtRRRRRRRRRtRRtRRR#",
+        "#RRRRRRRRRRRRRRRRRRRRRR#",
+        "##########...###########",
+        "##########...###########",
+        "#S..........1..........#",
+        "#......................#",
+        "########################"
+      ]
+    },
+    {
+      "id": "willow",
+      "name": "Willow Reading Nook",
+      "short": "Willow Nook",
+      "building": "J Wing · 3rd floor",
+      "blurb": "Small, hushed room lined with bookshelves.",
+      "arrivalRadius": 3,
+      "profile": { "noise": 1, "crowd": 1.5, "light": 1.5 },
+      "map": [
+        "######################",
+        "#bbbbbbb#rrrrrrrr#####",
+        "#RRRRRRR#rtrrrrtr#####",
+        "#RcRRRcR#rtrrrrtr#####",
+        "#RRRGRRR#rrrrrrrr#####",
+        "#RRRRRRR#rrrrrrrr#####",
+        "#pRRRRRp#rrrrrrrr#####",
+        "####.########.########",
+        "####.########.########",
+        "#...1...............S#",
+        "#p...................#",
+        "######################"
+      ]
+    },
     {
       "id": "b214",
       "name": "Study Room B214",
-      "building": "B Wing, 2nd floor",
+      "short": "B214",
+      "building": "B Wing · 2nd floor",
+      "blurb": "Bookable group room with a whiteboard wall.",
       "arrivalRadius": 3.5,
-      "path": [
-        [4.5, 30.75],
-        [4.5, 18],
-        [19.5, 18],
-        [19.5, 6]
+      "profile": { "noise": 1.5, "crowd": 1.5, "light": 2 },
+      "map": [
+        "########################",
+        "#.#rrrr#RRRRRRRRRRR#####",
+        "#.#rtrr#RtRRRRRRRtR#####",
+        "#.#rrrr#RRRRRGRRRRR#####",
+        "#.#rrrr#RtRRRRRRRtR#####",
+        "#..rrrr#RRRRRRRRRRp#####",
+        "#.######pRRRRRRRRRR#####",
+        "#.###########.##########",
+        "#.###########.##########",
+        "#.###########.......p###",
+        "#.###########.#####.####",
+        "#1...........2.......###",
+        "#......................#",
+        "#.######################",
+        "#.######################",
+        "#.....p#################",
+        "#.######################",
+        "#S######################",
+        "########################"
+      ]
+    },
+    {
+      "id": "sunroom",
+      "name": "The Sunroom",
+      "short": "Sunroom",
+      "building": "C Wing · Ground floor",
+      "blurb": "Glass-walled lounge full of plants and daylight.",
+      "arrivalRadius": 3.5,
+      "profile": { "noise": 1.5, "crowd": 2, "light": 3 },
+      "map": [
+        "######################",
+        "##S#######RRRRRRRRRR##",
+        "##.#######RpRRRRRRpR##",
+        "##.#######RRRtRRtRRR##",
+        "##.#######RRRtRRtRRR##",
+        "##.#######RRRRRRRRRR##",
+        "##.#######RRRRRRRRRR##",
+        "##.#######RRRRRRRRRR##",
+        "##1.......RRRRRGRRRR##",
+        "##........RRRRRRRRRR##",
+        "##########RRcRRRRcRR##",
+        "##########RRcRRRRcRR##",
+        "##########pRRRRRRRRp##",
+        "######################"
+      ]
+    },
+    {
+      "id": "hub",
+      "name": "Commons Hub",
+      "short": "Hub",
+      "building": "Student Centre · Level 1",
+      "blurb": "The social heart of campus — food, games, chatter.",
+      "arrivalRadius": 3.5,
+      "profile": { "noise": 3, "crowd": 3, "light": 2.5 },
+      "map": [
+        "########################",
+        "#####RRRRRRRRRRRRRRRR###",
+        "#####RtRtRRRRRRRRtRtR###",
+        "#####RRRRRRRRRRRRRRRR###",
+        "#####RtRtRRRRGRRRtRtR###",
+        "#####RRRRRRRRRRRRRRRR###",
+        "#####RcRRRRRRRRRRRRcR###",
+        "#####pRRRRRRRRRRRRRRp###",
+        "#############.##########",
+        "#############.##########",
+        "#S...........1.........#",
+        "#......................#",
+        "########################"
+      ]
+    },
+    {
+      "id": "pods",
+      "name": "Focus Pods",
+      "short": "Pods",
+      "building": "Library · Lower level",
+      "blurb": "Dim, enclosed one-person pods. No talking.",
+      "arrivalRadius": 2.5,
+      "profile": { "noise": 1, "crowd": 1, "light": 1 },
+      "map": [
+        "######################",
+        "#cRRRc#rrrr#rrrr######",
+        "#RRGRR#rrrr#rrrr######",
+        "#RRRRR#rrcr#rcrr######",
+        "#RRRRR#rrrr#rrrr######",
+        "###.#####.####.#######",
+        "#..2..............1..#",
+        "#p...................#",
+        "##################.###",
+        "##################.###",
+        "##################.###",
+        "##################S###",
+        "######################"
       ]
     }
   ]

@@ -34,6 +34,7 @@ export const METRICS = [
 
 export const LEVELS = 3;
 export const PREF_STEP = 0.5;
+export const POINTS_PER_METRIC = 10; // must match functions/api/reports.js
 
 export const levelWord = (metric, value) =>
   metric.levels[Math.min(LEVELS - 1, Math.max(0, Math.round(value) - 1))];
@@ -46,7 +47,7 @@ export const prefWord = (metric, value) =>
 // than you like", not that it's perfect. Reports are averaged, so a room sitting
 // between two levels counts as matching either.
 export function evaluateFit(summary, prefs) {
-  if (!summary?.count) return { verdict: 'unknown', parts: [] };
+  if (!summary || METRICS.some((m) => summary[m.key] == null)) return { verdict: 'unknown', parts: [] };
   const parts = METRICS.map((m) => {
     const diff = summary[m.key] - prefs[m.key];
     const note = Math.abs(diff) <= 0.5 ? 'about right' : `${diff > 0 ? m.more : m.less} than you like`;
@@ -55,6 +56,27 @@ export function evaluateFit(summary, prefs) {
   const worst = Math.max(...parts.map((p) => Math.abs(p.diff)));
   const verdict = worst <= 0.5 ? 'good' : worst < 1.5 ? 'maybe' : 'poor';
   return { verdict, parts };
+}
+
+// What a space is like now: the live average where anyone reported in the last
+// hour, otherwise that metric's typical level from the location's profile.
+export function conditions(location, summary) {
+  const live = summary?.count > 0;
+  const out = { live, count: live ? summary.count : 0, lastReportAt: live ? summary.lastReportAt : null };
+  for (const m of METRICS) out[m.key] = (live ? summary[m.key] : null) ?? location.profile?.[m.key] ?? null;
+  return out;
+}
+
+// Rank spaces for someone: best fit first (smallest worst-case gap, then total gap).
+export function rankLocations(locations, summaries, prefs) {
+  return locations
+    .map((location) => {
+      const now = conditions(location, summaries[location.id]);
+      const fit = prefs ? evaluateFit(now, prefs) : { verdict: 'none', parts: [] };
+      const gaps = fit.parts.map((p) => Math.abs(p.diff));
+      return { location, now, fit, worst: gaps.length ? Math.max(...gaps) : 0, total: gaps.reduce((a, b) => a + b, 0) };
+    })
+    .sort((a, b) => a.worst - b.worst || a.total - b.total);
 }
 
 const PREFS_KEY = 'calmspaces.prefs';

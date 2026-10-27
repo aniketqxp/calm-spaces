@@ -1,5 +1,7 @@
-// The atmo blob. Its face follows how well the space suits you right now.
-// public/assets/mascot.svg is mascot('happy') saved as a file for the loading screen.
+// The SpaceSense blob. Its face follows how well the space suits you right now.
+// public/assets/mascot.svg is mascot('happy') saved as a file for the favicon.
+// Pass a colour to draw a player's own avatar; the default is the brand blue.
+import { tint } from './player.js';
 
 const MOUTHS = {
   happy: '<path d="M53 71q7 7 14 0" fill="none" stroke="#1d2f5e" stroke-width="3" stroke-linecap="round"/>',
@@ -9,12 +11,12 @@ const MOUTHS = {
 
 let uid = 0;
 
-export function mascot(mood = 'happy') {
+export function mascot(mood = 'happy', color = '#6b95f0') {
   const id = `blob${uid++}`;
   return `<svg viewBox="0 0 120 108" aria-hidden="true">
   <defs>
     <radialGradient id="${id}" cx="0.35" cy="0.25" r="0.85">
-      <stop offset="0" stop-color="#dbe7ff"/><stop offset="0.55" stop-color="#9dbcfa"/><stop offset="1" stop-color="#6b95f0"/>
+      <stop offset="0" stop-color="${tint(color, 0.75)}"/><stop offset="0.55" stop-color="${tint(color, 0.35)}"/><stop offset="1" stop-color="${color}"/>
     </radialGradient>
   </defs>
   <ellipse cx="60" cy="100" rx="38" ry="5" fill="#1d2f5e" opacity="0.1"/>

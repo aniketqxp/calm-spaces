@@ -3,100 +3,79 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>atmo · Campus Space Forecast</title>
+    <title>SpaceSense · Space Forecast</title>
     <link rel="icon" href="assets/mascot.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-        }
-      }
-    </script>
-    <script type="module" src="js/main.js"></script>
+    <link rel="prefetch" href="go.html" />
+    <script type="module" src="js/home.js"></script>
   </head>
-  <body>
-    <canvas id="scene" aria-label="3D view of the route. Use the joystick, arrow keys or W A S D to walk; drag to look around."></canvas>
-    <div id="dest-tag" class="dest-tag" aria-hidden="true" hidden></div>
-
-    <div id="loading" class="loading" role="status">
-      <div class="splash">
-        <img class="splash-mascot" src="assets/mascot.svg" alt="" width="132" height="119" />
-        <p class="wordmark">atmo</p>
-        <p class="splash-tag">Campus Space Forecast</p>
-        <p class="splash-line">Know what a space will ask of you, before you get there.</p>
-        <p id="loading-status" class="splash-status">Loading…</p>
-      </div>
-    </div>
-
-    <!-- Top: next instruction + space forecast -->
-    <div class="hud-top">
-      <div id="banner" class="banner" aria-live="polite">
-        <span id="banner-icon" class="banner-icon"></span>
-        <div>
-          <p id="banner-title" class="banner-title"></p>
-          <p id="banner-sub" class="banner-sub"></p>
-        </div>
-      </div>
-      <section class="forecast" aria-labelledby="loc-name">
-        <div class="forecast-head">
+  <body class="home-page">
+    <!-- Opening screen: who you are today, then in. -->
+    <section id="splash" class="splash-screen" aria-labelledby="splash-title">
+      <div id="splash-bg" class="splash-bg" aria-hidden="true"></div>
+      <div class="splash-inner">
+        <span id="splash-logo" class="logo"></span>
+        <h1 id="splash-title" class="wordmark">SpaceSense</h1>
+        <p class="splash-tag">Sheridan’s Space Forecast</p>
+        <p class="splash-line">Know a space before you get there.</p>
+        <div class="you-card">
+          <span id="splash-avatar" class="avatar"></span>
           <div>
-            <h1 id="loc-name" class="forecast-name"></h1>
-            <p class="forecast-meta"><span id="loc-pin" class="icon"></span><span id="loc-meta"></span></p>
+            <p class="you-label">Today you are</p>
+            <p id="splash-name" class="you-name"></p>
           </div>
-          <button id="fit-pill" class="fit-pill" data-verdict="none"></button>
         </div>
-        <div id="tiles" class="tiles"></div>
-        <p class="fine"><span id="report-clock" class="icon"></span><span id="report-meta"></span></p>
-      </section>
-    </div>
+        <button id="enter-btn" class="enter-btn" aria-label="Start"></button>
+      </div>
+    </section>
 
-    <!-- Bottom: joystick (left), actions + minimap (right) -->
-    <div id="joystick" class="joystick" aria-hidden="true"><div id="joystick-knob" class="knob"></div></div>
-    <div class="dock">
-      <div class="fabs">
-        <button id="rate-btn" class="fab" aria-label="Report on this space" hidden></button>
-        <button id="voice-btn" class="fab" aria-pressed="false"></button>
-        <button id="prefs-btn" class="fab" aria-label="My preferences"></button>
-        <button id="go-btn" class="fab go" aria-pressed="false" aria-label="Guide me there"></button>
-      </div>
-      <div class="minimap" aria-hidden="true">
-        <canvas id="minimap"></canvas>
-        <span id="minimap-north" class="minimap-north">N</span>
-        <span id="minimap-goal" class="minimap-goal"></span>
-        <svg id="minimap-you" class="minimap-you" viewBox="0 0 24 24"><path d="M12 2.5 20 21l-8-4.2L4 21z" /></svg>
-      </div>
-    </div>
+    <main id="home" class="home" hidden>
+      <header class="home-head">
+        <p class="brand"><span id="brand-logo" class="logo small"></span>SpaceSense</p>
+        <a id="points-chip" class="points-chip" href="#leaderboard"></a>
+      </header>
+
+      <p class="greet"><span id="home-avatar" class="avatar small"></span><span><span id="greet-time"></span>, <strong id="greet-name"></strong></span></p>
+      <h1 id="home-title" class="home-title" tabindex="-1">Where are you headed today?</h1>
+
+      <form id="search-form" class="search" role="search">
+        <label for="search" class="visually-hidden">Search a space</label>
+        <span id="search-icon" class="icon"></span>
+        <input id="search" type="search" placeholder="Search a space" autocomplete="off" aria-controls="results" aria-describedby="search-status" />
+      </form>
+      <p id="search-status" class="visually-hidden" aria-live="polite"></p>
+      <ul id="results" class="results" hidden></ul>
+
+      <button id="prefs-card" class="prefs-card">
+        <span id="prefs-card-icon" class="tile-icon"></span>
+        <span class="prefs-card-text"><strong>Your preferences</strong><small id="prefs-summary"></small></span>
+        <span id="prefs-card-chevron" class="icon"></span>
+      </button>
+
+      <section aria-labelledby="rec-title">
+        <h2 id="rec-title" class="section-title">Recommended for you</h2>
+        <p id="rec-sub" class="section-sub"></p>
+        <ul id="recs" class="cards"></ul>
+      </section>
+
+      <section id="leaderboard" aria-labelledby="lb-title">
+        <h2 id="lb-title" class="section-title"><span id="lb-icon" class="icon"></span>Top contributors</h2>
+        <p class="section-sub">Earn 10 points for every detail you log about a space.</p>
+        <ol id="lb" class="lb"></ol>
+        <p id="lb-you" class="lb-you"></p>
+      </section>
+    </main>
+
     <div id="toast" class="toast" role="status" hidden></div>
 
     <dialog id="prefs-sheet" class="sheet" aria-labelledby="prefs-title">
       <h2 id="prefs-title">Your preferences</h2>
-      <p class="sheet-sub">Tell us what helps you focus. Saved on this device only.</p>
+      <p class="sheet-sub">Tell us what helps you focus. Recommendations re-rank as you go. Saved on this device only.</p>
       <div id="prefs-fields" class="prefs"></div>
-      <div id="fit-detail" class="fit-card"></div>
       <div class="sheet-actions"><button id="prefs-done" class="btn primary wide">Done</button></div>
-    </dialog>
-
-    <dialog id="survey" class="sheet" aria-labelledby="survey-title">
-      <form id="survey-form">
-        <p class="eyebrow"><span id="survey-eyebrow-icon" class="icon"></span>Report a space</p>
-        <h2 id="survey-title"></h2>
-        <p class="sheet-sub">What’s it like right now? Takes five seconds.</p>
-        <div id="survey-fields"></div>
-        <div class="helper-card">
-          <img src="assets/mascot.svg" alt="" width="56" height="50" />
-          <p>Your report helps the next person find a spot that suits them.</p>
-        </div>
-        <p id="survey-error" class="error" role="alert"></p>
-        <div class="sheet-actions">
-          <button type="button" id="survey-cancel" class="btn">Not now</button>
-          <button type="submit" class="btn primary">Share</button>
-        </div>
-      </form>
     </dialog>
   </body>
 </html>

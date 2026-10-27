@@ -3,6 +3,9 @@
 const svg = (body) =>
   `<svg viewBox="0 0 256 256" width="24" height="24" fill="currentColor" aria-hidden="true">${body}</svg>`;
 
+const line = (body) =>
+  svg(`<g fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">${body}</g>`);
+
 export const ICONS = {
   // Hand-drawn in the same 256 grid (not Phosphor): speaker on / off.
   speaker: svg('<path d="M44 96h40l60-52v168l-60-52H44a12 12 0 0 1-12-12v-40a12 12 0 0 1 12-12Z"/><path d="M180 100a40 40 0 0 1 0 56M206 74a76 76 0 0 1 0 108" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>'),
@@ -35,4 +38,13 @@ export const ICONS = {
   stop: svg('<path d="M216,104v48a88,88,0,0,1-176,0V64a16,16,0,0,1,32,0v56a8,8,0,0,0,16,0V32a16,16,0,0,1,32,0v80a8,8,0,0,0,16,0V48a16,16,0,0,1,32,0v80.67A48.08,48.08,0,0,0,128,176a8,8,0,0,0,16,0,32,32,0,0,1,32-32,8,8,0,0,0,8-8V104a16,16,0,0,1,32,0Z"/>'),
   heart: svg('<path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/>'),
   compass: svg('<path d="M128,32a96,96,0,1,0,96,96A96,96,0,0,0,128,32Zm16,112L80,176l32-64,64-32Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM172.42,72.84l-64,32a8.05,8.05,0,0,0-3.58,3.58l-32,64A8,8,0,0,0,80,184a8.1,8.1,0,0,0,3.58-.84l64-32a8.05,8.05,0,0,0,3.58-3.58l32-64a8,8,0,0,0-10.74-10.74ZM138,138,97.89,158.11,118,118l40.15-20.07Z"/>'),
+  // Hand-drawn line icons for the home page, same 256 grid and 20-unit stroke.
+  search: line('<circle cx="112" cy="112" r="72"/><path d="M164 164l60 60"/>'),
+  trophy: line('<path d="M72 40h112v56a56 56 0 0 1-112 0Z"/><path d="M72 64H40v16a40 40 0 0 0 36 40M184 64h32v16a40 40 0 0 1-36 40M128 152v40M88 216h80"/>'),
+  home: line('<path d="M40 116 128 40l88 76"/><path d="M64 96v120h48v-64h32v64h48V96"/>'),
+  back: line('<path d="M216 128H48M112 64l-64 64 64 64"/>'),
+  next: line('<path d="M40 128h168M144 64l64 64-64 64"/>'),
+  caret: line('<path d="M64 96l64 64 64-64"/>'),
+  chevron: line('<path d="M96 56l72 72-72 72"/>'),
+  star: svg('<path d="M128 20l32 68 74 9-55 51 15 73-66-37-66 37 15-73-55-51 74-9Z"/>'),
 };
