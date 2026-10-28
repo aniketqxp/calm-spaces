@@ -26,7 +26,7 @@ Demo flow: search "Marquee" → GO → survey on arrival (+points) → set prefe
 | 3D | Three.js 0.160 (CDN, no build step) | Loads the UE5 export as a `.glb` |
 | Hosting | Cloudflare Pages | Free, global CDN, one deploy for site + API |
 | API | Pages Functions in `functions/api/` | `GET/POST /api/reports`, `GET /api/leaderboard` |
-| Voice | Pages Function `functions/api/tts.js` → ElevenLabs | `GET /api/tts?kind=right&m=15` (fixed phrases only) |
+| Voice | Pre-recorded clips in `public/audio/` (ElevenLabs, via `scripts/record-voice.mjs`) | static files — no API key at runtime |
 | Data | Cloudflare D1 (SQLite) | The 1-hour expiry is just `WHERE created_at > now - 1h` |
 
 ## Run locally
@@ -125,7 +125,7 @@ public/
   js/metrics.js              the 3 variables, their wording, fit scoring
 functions/api/reports.js     GET summaries / POST a log (D1); awards points
 functions/api/leaderboard.js top 10 contributors + your rank
-functions/api/tts.js         ElevenLabs proxy; needs the ELEVENLABS_API_KEY secret (.dev.vars locally)
+scripts/record-voice.mjs     records the voice clips once: node --env-file=.dev.vars scripts/record-voice.mjs
 ```
 
 ## Tuning knobs

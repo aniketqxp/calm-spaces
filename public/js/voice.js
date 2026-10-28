@@ -1,13 +1,15 @@
-// Spoken directions via /api/tts (ElevenLabs). Off by default; the choice is remembered.
-// Speaks only when the instruction itself changes, never the ticking distance, and waits
-// for it to settle so a brief wobble off the line doesn't trigger a voice prompt.
+// Spoken directions from pre-recorded clips in audio/ (see scripts/record-voice.mjs).
+// Off by default; the choice is remembered. Speaks only when the instruction itself
+// changes, never the ticking distance, and waits for it to settle so a brief wobble
+// off the line doesn't trigger a voice prompt.
 import { ICONS } from './icons.js';
 
 const STORE_KEY = 'calmspaces.voice';
 const SETTLE_MS = 700;
-const bucket = (m) => Math.max(5, Math.round(m / 5) * 5);
+const MAX_M = 30; // clips are recorded for 5–30 m
+const bucket = (m) => Math.min(MAX_M, Math.max(5, Math.round(m / 5) * 5));
 
-export function createVoice(button, place) {
+export function createVoice(button, placeId) {
   const audio = new Audio();
   let on = safeGet() === 'on';
   let current = null; // latest direction
@@ -17,8 +19,9 @@ export function createVoice(button, place) {
 
   function urlFor(dir) {
     const kind = dir.kind === 'straight' && dir.title.endsWith('ahead') ? 'ahead' : dir.kind;
-    const params = new URLSearchParams({ kind, m: String(bucket(dir.toNext ?? 0)), place });
-    return `/api/tts?${params}`;
+    const m = bucket(dir.toNext ?? 0);
+    const name = kind === 'off' ? 'off' : kind === 'arrive' ? `arrive-${placeId}` : kind === 'ahead' ? `ahead-${m}-${placeId}` : `${kind}-${m}`;
+    return `audio/${encodeURIComponent(name)}.mp3`;
   }
 
   function speak() {

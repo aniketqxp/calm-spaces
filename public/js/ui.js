@@ -40,7 +40,7 @@ export function createUI({ location, player, onToggleGuide, onSubmitReport, onDi
   $('survey-eyebrow-icon').innerHTML = ICONS.rate;
   $('prefs-btn').innerHTML = ICONS.sliders;
   $('rate-btn').innerHTML = ICONS.rate;
-  const voice = createVoice($('voice-btn'), location.name);
+  const voice = createVoice($('voice-btn'), location.id);
 
   // ----- collapsible forecast -----
   // Collapsed it's one line (name + fit), so the 3D view stays clear; the live
