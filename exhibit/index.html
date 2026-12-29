@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SpaceSense · Private Project Exhibit</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="../public/assets/mascot.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../public/styles.css" />
+    <link rel="stylesheet" href="./exhibit.css" />
+    <script type="module" src="./exhibit.js"></script>
+  </head>
+  <body class="exhibit-page">
+    <main class="exhibit">
+      <header class="ex-hero">
+        <div class="ex-brand-row">
+          <p class="brand"><span id="ex-logo" class="logo small"></span>SpaceSense</p>
+          <span class="ex-private-pill">Private Exhibit · Standalone</span>
+        </div>
+        <h1 class="ex-title">Know a study space before you get there.</h1>
+        <p class="ex-lead">
+          A browser-based 3D campus wayfinder that guides students to a study space, crowdsources
+          <strong>noise</strong>, <strong>crowd</strong>, and <strong>brightness</strong> on a rolling 1-hour window,
+          and ranks rooms against each student’s preferences.
+        </p>
+
+        <div class="ex-attribution" aria-label="Attribution">
+          <article class="ex-attr-card">
+            <span class="ex-attr-label">Team Win · Prototype</span>
+            <p><strong>NOVA Hackathon Winner</strong> — deployed team prototype at <code>sheridan-spaces.pages.dev</code>.</p>
+          </article>
+          <article class="ex-attr-card">
+            <span class="ex-attr-label">Technical Leadership</span>
+            <p><strong>Aniket Shinde</strong> — technical architecture and implementation across the 3D wayfinder, preference engine, and Pages + D1 backend.</p>
+          </article>
+          <article class="ex-attr-card">
+            <span class="ex-attr-label">Personal Maintenance</span>
+            <p>Post-hackathon fixes (<code>e0dc251</code>) and 10-check regression suite (<code>e67bd51</code>) for ranking, provenance, and API guards.</p>
+          </article>
+        </div>
+      </header>
+
+      <section class="ex-section" aria-labelledby="demo-heading">
+        <div class="ex-section-head">
+          <h2 id="demo-heading" class="section-title">Interactive Flow: Preference → Ranking → Guidance</h2>
+          <p class="section-sub">
+            Runs the actual SpaceSense modules (<code>metrics.js</code>, <code>floorplan.js</code>, <code>locations.json</code>) locally.
+            Rooms and sample reports below are <strong>clearly illustrative</strong> — no live API writes or student data.
+          </p>
+        </div>
+
+        <div class="ex-demo-grid">
+          <div class="ex-controls-col">
+            <div class="ex-panel">
+              <h3 class="ex-panel-title">1. Your preferences</h3>
+              <p class="ex-panel-sub">5-step target sliders (matches the real app’s half-level scale).</p>
+              <div id="ex-prefs" class="prefs"></div>
+            </div>
+
+            <div class="ex-panel">
+              <h3 class="ex-panel-title">2. Illustrative report scenario</h3>
+              <p class="ex-panel-sub">Switch synthetic 1-hour report fixtures to inspect live, partial, typical, and unknown states.</p>
+              <div id="ex-scenarios" class="ex-scenarios" role="group" aria-label="Illustrative report scenarios"></div>
+              <p id="ex-scenario-note" class="ex-scenario-note"></p>
+            </div>
+          </div>
+
+          <div class="ex-panel">
+            <div class="ex-list-head">
+              <h3 class="ex-panel-title">Ranked spaces</h3>
+              <span id="ex-rank-count" class="ex-count"></span>
+            </div>
+            <p class="ex-panel-sub">Click any space to inspect its route preview and fit breakdown below.</p>
+            <ul id="ex-ranked" class="cards ex-cards"></ul>
+          </div>
+        </div>
+
+        <div id="ex-guidance" class="ex-panel ex-guidance" aria-live="polite">
+          <div class="ex-guidance-head">
+            <div>
+              <span class="ex-attr-label">3. Guidance preview (illustrative floor plan)</span>
+              <h3 id="ex-guide-name" class="ex-panel-title"></h3>
+              <p id="ex-guide-meta" class="ex-panel-sub"></p>
+            </div>
+            <span id="ex-guide-badge" class="badge"></span>
+          </div>
+
+          <div class="ex-guidance-grid">
+            <div id="ex-guide-plan" class="ex-plan-wrap"></div>
+            <div class="ex-guide-side">
+              <div id="ex-guide-fit" class="fit-card"></div>
+              <div>
+                <h4 class="ex-steps-title">Route legs from floor plan</h4>
+                <ol id="ex-guide-steps" class="ex-steps"></ol>
+              </div>
+              <p class="ex-guide-note">
+                In the main app, <code>public/go.html?to=&lt;id&gt;</code> extrudes this text grid in Three.js 0.160 with a third-person blob avatar, rotating minimap, and pre-recorded voice clips.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ex-section" aria-labelledby="arch-heading">
+        <div class="ex-section-head">
+          <h2 id="arch-heading" class="section-title">How It Works: Architecture</h2>
+          <p class="section-sub">Minimal, zero-build web stack designed for free global hosting and quick campus demos.</p>
+        </div>
+
+        <div class="ex-arch-grid">
+          <article class="ex-panel ex-arch-card">
+            <span class="ex-attr-label">Client</span>
+            <h3>Three.js 0.160 + ES Modules</h3>
+            <p>Browser 3D walkthrough from <code>public/config/locations.json</code> text maps (swappable for a <code>.glb</code> UE5 export). Joystick, WASD/arrows, rotating minimap, and <code>localStorage</code> preferences.</p>
+          </article>
+          <article class="ex-panel ex-arch-card">
+            <span class="ex-attr-label">API</span>
+            <h3>Cloudflare Pages Functions</h3>
+            <p><code>GET/POST /api/reports</code> for 1-hour averages and point awards; <code>GET /api/leaderboard</code> for top 10 + caller rank without leaking bearer player IDs. Strict string &amp; 1–3 integer checks.</p>
+          </article>
+          <article class="ex-panel ex-arch-card">
+            <span class="ex-attr-label">Storage</span>
+            <h3>Cloudflare D1 (SQLite)</h3>
+            <p><code>logs</code> table filters and prunes by a rolling 1-hour window (<code>created_at &gt; now - 1h</code>); <code>players</code> tracks cumulative points. Schema initialization retries after transient errors.</p>
+          </article>
+          <article class="ex-panel ex-arch-card">
+            <span class="ex-attr-label">Audio</span>
+            <h3>Static Pre-recorded Clips</h3>
+            <p>Directions generated offline into <code>public/audio/</code> via ElevenLabs (<code>scripts/record-voice.mjs</code>). Zero runtime API key exposure; plays static MP3 files with graceful fallback.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="ex-section" aria-labelledby="evidence-heading">
+        <div class="ex-section-head">
+          <h2 id="evidence-heading" class="section-title">How Well: Regression Evidence</h2>
+          <p class="section-sub">
+            Automated checks from <code>node scripts/verify.mjs</code> (commit <code>e67bd51</code>) — <strong>not</strong> user outcomes or production analytics.
+          </p>
+        </div>
+
+        <div class="ex-panel">
+          <div class="ex-evidence-head">
+            <p class="ex-evidence-score"><strong>10 / 10</strong> automated checks passing (exit <code>0</code>)</p>
+            <p class="ex-evidence-commits">Commits: <code>e0dc251</code> (fixes) · <code>e67bd51</code> (regression script)</p>
+          </div>
+          <ol class="ex-tests">
+            <li><code>evaluateFit</code> handles exact, 0.5 boundary, missing, and <code>NaN</code> cases</li>
+            <li><code>conditions</code> distinguishes full live, partial live, typical, none, and degenerate rows</li>
+            <li><code>conditionSourceText</code> formats concise &amp; verbose provenance strings accurately</li>
+            <li><code>rankLocations</code> never lets unknown conditions outrank known matches</li>
+            <li><code>rankLocations</code> preserves input order without prefs and handles missing summaries</li>
+            <li><code>rankLocations</code> breaks worst-gap ties by total gap then input order</li>
+            <li><code>reports.js</code> recovers from transient <code>ensureSchema</code> failure and rejects non-string arrays</li>
+            <li><code>locations.json</code> maps, profiles, orthogonal routes, and all voice clips are valid</li>
+            <li><code>player.js</code> identity generator aligns with backend validation regexes</li>
+            <li>End-to-end <code>node:sqlite</code> flow: partial report → full report → leaderboard (no ID leakage)</li>
+          </ol>
+          <p class="ex-isolation-note">
+            This exhibit lives in <code>exhibit/</code> outside <code>public/</code>, so <code>npm run deploy</code> (<code>pages_build_output_dir = "public"</code>) does not publish it.
+          </p>
+        </div>
+      </section>
+
+      <footer class="ex-footer">
+        <p>SpaceSense · Sheridan NOVA Hackathon Winner · Private Exhibit (read-only illustrative demo)</p>
+      </footer>
+    </main>
+  </body>
+</html>
