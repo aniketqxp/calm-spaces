@@ -353,7 +353,10 @@ const ui = createUI({
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ locationId: destination.id, player, ...values }),
     });
-    if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error || res.statusText || `HTTP ${res.status}`);
+    }
     const result = await res.json();
     ui.setSummary(result.summary);
     return result;

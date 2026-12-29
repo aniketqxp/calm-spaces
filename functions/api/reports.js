@@ -34,7 +34,10 @@ export function ensureSchema(db) {
       updated_at INTEGER NOT NULL
     )`),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_players_points ON players (points DESC)'),
-  ]);
+  ]).catch((err) => {
+    ready = undefined;
+    throw err;
+  });
   return ready;
 }
 
@@ -78,8 +81,15 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'invalid json' }, 400);
   }
   const { locationId, player } = body ?? {};
-  if (!ID_RE.test(locationId ?? '')) return json({ error: 'invalid location' }, 400);
-  if (!ID_RE.test(player?.id ?? '') || !NAME_RE.test(player?.name ?? '') || !COLOR_RE.test(player?.color ?? '')) {
+  if (typeof locationId !== 'string' || !ID_RE.test(locationId)) return json({ error: 'invalid location' }, 400);
+  if (
+    typeof player?.id !== 'string' ||
+    typeof player?.name !== 'string' ||
+    typeof player?.color !== 'string' ||
+    !ID_RE.test(player.id) ||
+    !NAME_RE.test(player.name) ||
+    !COLOR_RE.test(player.color)
+  ) {
     return json({ error: 'invalid player' }, 400);
   }
   const values = {};

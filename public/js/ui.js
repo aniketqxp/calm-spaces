@@ -1,6 +1,6 @@
 // All DOM work on the navigation page: direction banner, the collapsible space
 // forecast, and the preference, survey and fit sheets.
-import { METRICS, POINTS_PER_METRIC, levelWord, evaluateFit, loadPrefs, conditions } from './metrics.js';
+import { METRICS, POINTS_PER_METRIC, levelWord, evaluateFit, loadPrefs, conditions, conditionSourceText } from './metrics.js';
 import { ICONS } from './icons.js';
 import { mascot } from './mascot.js';
 import { createVoice } from './voice.js';
@@ -89,9 +89,11 @@ export function createUI({ location, player, onToggleGuide, onSubmitReport, onDi
   // ----- space forecast tiles -----
   function renderConditions() {
     const c = now();
+    const sourceWord = { live: 'live', typical: 'typical', none: 'no data' };
     $('tiles').replaceChildren(
       ...METRICS.map((m) => {
         const has = c[m.key] != null;
+        const src = sourceWord[c.sources?.[m.key]] ?? 'no data';
         const word = has ? levelWord(m, c[m.key]) : '—';
         const level = has ? Math.min(3, Math.max(1, Math.round(c[m.key]))) : '';
         const tile = el(
@@ -103,16 +105,11 @@ export function createUI({ location, player, onToggleGuide, onSubmitReport, onDi
           el('small', { textContent: m.label })
         );
         if (!has) tile.dataset.empty = '';
-        tile.setAttribute('aria-label', `${m.label}: ${has ? `${word}, ${c[m.key].toFixed(1)} of 3` : 'no reports'}`);
+        tile.setAttribute('aria-label', `${m.label}: ${has ? `${word}, ${c[m.key].toFixed(1)} of 3 (${src})` : 'no data'}`);
         return tile;
       })
     );
-    if (!c.live) {
-      $('report-meta').textContent = 'Typical for this space · no reports in the last hour';
-    } else {
-      const mins = Math.round((Date.now() - c.lastReportAt) / 60000);
-      $('report-meta').textContent = `Live · ${c.count} report${c.count === 1 ? '' : 's'} · newest ${mins < 1 ? 'just now' : `${mins} min ago`}`;
-    }
+    $('report-meta').textContent = conditionSourceText(c, { verbose: true });
   }
 
   // ----- fit -----
@@ -120,11 +117,15 @@ export function createUI({ location, player, onToggleGuide, onSubmitReport, onDi
   function fitCard(node, fit) {
     node.dataset.verdict = fit.verdict;
     node.innerHTML = mascot(MOOD[fit.verdict], player.color);
+    const message =
+      fit.verdict === 'unknown' && now().partial
+        ? 'Only some conditions have been reported in the last hour, so I can’t tell yet.'
+        : VERDICT_LONG[fit.verdict];
     node.append(
       el(
         'div',
         {},
-        el('p', { className: 'verdict', textContent: VERDICT_LONG[fit.verdict] }),
+        el('p', { className: 'verdict', textContent: message }),
         ...(fit.parts.length
           ? [el('ul', {}, ...fit.parts.map((p) => el('li', {}, el('strong', { textContent: `${p.metric.label}: ` }), p.note)))]
           : [])

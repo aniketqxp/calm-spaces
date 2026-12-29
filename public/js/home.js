@@ -1,6 +1,6 @@
 // Splash + home: search for a space, see spaces ranked by how they fit you right
 // now, set preferences, and the contributor leaderboard.
-import { METRICS, levelWord, prefWord, loadPrefs, rankLocations } from './metrics.js';
+import { METRICS, levelWord, prefWord, loadPrefs, rankLocations, conditionSourceText } from './metrics.js';
 import { ICONS } from './icons.js';
 import { mascot } from './mascot.js';
 import { parseMap, planSVG } from './floorplan.js';
@@ -74,18 +74,21 @@ function renderPrefsCard() {
 const href = (l) => `go.html?to=${encodeURIComponent(l.id)}`;
 
 function chips(now) {
+  const sourceWord = { live: 'live', typical: 'typical', none: 'no data' };
   return el(
     'span',
     { className: 'chips' },
     ...METRICS.map((m) => {
       const has = now[m.key] != null;
+      const src = sourceWord[now.sources?.[m.key]] ?? 'no data';
       const level = has ? Math.min(3, Math.max(1, Math.round(now[m.key]))) : 0;
       return el(
         'span',
-        { className: `chip m-${m.key}`, title: m.label },
+        { className: `chip m-${m.key}`, title: `${m.label} (${src})` },
         icon(has ? `${m.key}${level}` : m.key),
         el('span', { className: 'visually-hidden', textContent: `${m.label}: ` }),
         has ? levelWord(m, now[m.key]) : '—',
+        el('span', { className: 'visually-hidden', textContent: ` (${src})` }),
         meter(has ? now[m.key] : 0)
       );
     })
@@ -112,7 +115,7 @@ function card({ location, now, fit }) {
       el('strong', { className: 'card-name', textContent: location.name }),
       el('span', { className: 'card-meta' }, icon('pin'), location.building),
       chips(now),
-      el('span', { className: 'card-source', textContent: now.live ? `Live · ${now.count} report${now.count === 1 ? '' : 's'} this hour` : 'Typical — no reports this hour' })
+      el('span', { className: 'card-source', textContent: conditionSourceText(now) })
     )
   );
   link.dataset.id = location.id;
