@@ -1,3 +1,8 @@
 node_modules/
 .wrangler/
 .dev.vars
+
+# This computer only
+.claude/settings.local.json
+__pycache__/
+.env
