@@ -9,8 +9,8 @@ A 3D campus walkthrough that guides students to a study space that suits them. H
 
 ## Where things live
 
-- Current version: the private repo `aniketqxp/calm-spaces`. Every task starts from it and ends in it.
-- Old unsorted changes: branches named `leftovers/<date>` in the private repo. Lines of work that never joined: `before-<date>/*`.
+- Current version: this public repo. Every task starts from it, and finished work goes straight into it.
+- Old unsorted changes: kept privately by the owner, not in this repo.
 - Data: Student reports live in Cloudflare D1, and recorded walkthroughs in `demo-capture/`.
 
 ## Decisions
