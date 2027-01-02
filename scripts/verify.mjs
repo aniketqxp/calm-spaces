@@ -12,6 +12,7 @@ const { parseMap } = await load('public/js/floorplan.js');
 const reportsApi = await load('functions/api/reports.js');
 const leaderboardApi = await load('functions/api/leaderboard.js');
 const { COLORS, getPlayer } = await load('public/js/player.js');
+const { createJoystick } = await load('public/js/joystick.js');
 
 let passed = 0;
 async function test(name, fn) {
@@ -378,6 +379,150 @@ await test('reports and leaderboard work end-to-end with SQLite (node:sqlite if 
   assert.deepEqual(lb.you, { rank: 2, points: 10 });
 
   db.close();
+});
+
+function fakeJoystickDom({ baseWidth = 128, knobWidth = 56, rect = { left: 0, top: 0, width: 128, height: 128 }, captureThrows = false } = {}) {
+  const listeners = new Map();
+  const classes = new Set();
+  const captured = new Set();
+  const base = {
+    clientWidth: baseWidth,
+    getBoundingClientRect: () => rect,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch(type, event) {
+      for (const fn of [...(listeners.get(type) ?? [])]) fn(event);
+    },
+    setPointerCapture(id) {
+      if (captureThrows) throw new Error('capture failed');
+      captured.add(id);
+    },
+    hasPointerCapture: (id) => captured.has(id),
+    releasePointerCapture(id) {
+      if (!captured.delete(id)) return;
+      base.dispatch('lostpointercapture', { pointerId: id });
+    },
+    listenerCount: (type) => listeners.get(type)?.size ?? 0,
+  };
+  const knob = { clientWidth: knobWidth, style: { transform: '' } };
+  return { base, knob, classes, captured };
+}
+
+await test('createJoystick enforces single-pointer ownership and handles pointerId 0', () => {
+  const { base, knob, classes } = fakeJoystickDom();
+  const stick = createJoystick(base, knob);
+
+  // Secondary mouse button must be ignored.
+  base.dispatch('pointerdown', { pointerId: 9, pointerType: 'mouse', button: 2, clientX: 114, clientY: 64 });
+  assert.equal(stick.active, false);
+  assert.equal(base.classList.contains('active'), false);
+
+  // Active pointerId 0 (falsy) owns the joystick and moves full right.
+  base.dispatch('pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 114, clientY: 64 });
+  assert.equal(stick.active, true);
+  assert.equal(base.classList.contains('active'), true);
+  assert.ok(Math.abs(stick.x - 1) < 1e-6);
+  assert.equal(stick.y, 0);
+  const firstTransform = knob.style.transform;
+
+  // Second pointer must not steal ownership or reset pointer 0.
+  base.dispatch('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 14, clientY: 114 });
+  base.dispatch('pointermove', { pointerId: 2, pointerType: 'touch', clientX: 14, clientY: 14 });
+  base.dispatch('pointerup', { pointerId: 2, pointerType: 'touch' });
+  base.dispatch('pointercancel', { pointerId: 2, pointerType: 'touch' });
+  base.dispatch('lostpointercapture', { pointerId: 2, pointerType: 'touch' });
+  assert.equal(stick.active, true);
+  assert.ok(Math.abs(stick.x - 1) < 1e-6);
+  assert.equal(knob.style.transform, firstTransform);
+
+  // Active pointer ending resets state.
+  base.dispatch('pointerup', { pointerId: 0, pointerType: 'touch' });
+  assert.equal(stick.active, false);
+  assert.equal(stick.x, 0);
+  assert.equal(stick.y, 0);
+  assert.equal(knob.style.transform, '');
+  assert.equal(base.classList.contains('active'), false);
+  stick.destroy();
+});
+
+await test('createJoystick handles capture failure, lostpointercapture, and destroy lifecycle', () => {
+  const failing = fakeJoystickDom({ captureThrows: true });
+  const s1 = createJoystick(failing.base, failing.knob);
+  failing.base.dispatch('pointerdown', { pointerId: 1, clientX: 64, clientY: 14 });
+  assert.equal(s1.active, true);
+  assert.equal(s1.x, 0);
+  assert.ok(Math.abs(s1.y - 1) < 1e-6);
+
+  failing.base.dispatch('lostpointercapture', { pointerId: 1 });
+  assert.equal(s1.active, false);
+  assert.equal(s1.x, 0);
+  assert.equal(s1.y, 0);
+  assert.equal(failing.knob.style.transform, '');
+  assert.equal(failing.base.classList.contains('active'), false);
+  s1.destroy();
+
+  const normal = fakeJoystickDom();
+  const s2 = createJoystick(normal.base, normal.knob);
+  normal.base.dispatch('pointerdown', { pointerId: 3, clientX: 114, clientY: 64 });
+  assert.equal(normal.captured.has(3), true);
+  s2.destroy();
+  assert.equal(s2.active, false);
+  assert.equal(normal.captured.has(3), false);
+  assert.equal(normal.base.listenerCount('pointerdown'), 0);
+  assert.equal(normal.base.listenerCount('lostpointercapture'), 0);
+  normal.base.dispatch('pointerdown', { pointerId: 4, clientX: 114, clientY: 64 });
+  assert.equal(s2.active, false);
+});
+
+await test('createJoystick guards finite radius, deadzone, non-finite events, and clamping', () => {
+  for (const cfg of [
+    { baseWidth: 0, knobWidth: 56 },
+    { baseWidth: 20, knobWidth: 60 },
+    { baseWidth: NaN, knobWidth: 56 },
+    { baseWidth: 128, knobWidth: 56, rect: { left: NaN, top: 0, width: 128, height: 128 } },
+  ]) {
+    const { base, knob } = fakeJoystickDom(cfg);
+    const stick = createJoystick(base, knob);
+    base.dispatch('pointerdown', { pointerId: 1, clientX: 100, clientY: 20 });
+    assert.equal(Number.isFinite(stick.x), true);
+    assert.equal(Number.isFinite(stick.y), true);
+    assert.equal(stick.x, 0);
+    assert.equal(stick.y, 0);
+    assert.equal(knob.style.transform, '');
+    stick.destroy();
+  }
+
+  const { base, knob } = fakeJoystickDom();
+  const stick = createJoystick(base, knob);
+  // Center & inside deadzone produce exact 0 (not NaN or -0).
+  base.dispatch('pointerdown', { pointerId: 1, clientX: 64, clientY: 64 });
+  assert.equal(Object.is(stick.x, 0), true);
+  assert.equal(Object.is(stick.y, 0), true);
+  base.dispatch('pointermove', { pointerId: 1, clientX: 68, clientY: 64 });
+  assert.equal(Object.is(stick.x, 0), true);
+  assert.equal(Object.is(stick.y, 0), true);
+
+  // Far diagonal clamps vector magnitude to 1.
+  base.dispatch('pointermove', { pointerId: 1, clientX: 500, clientY: -500 });
+  assert.ok(Math.abs(Math.hypot(stick.x, stick.y) - 1) < 1e-6);
+  assert.ok(stick.x > 0 && stick.y > 0);
+
+  // Non-finite pointer coords reset output safely.
+  base.dispatch('pointermove', { pointerId: 1, clientX: Infinity, clientY: NaN });
+  assert.equal(stick.x, 0);
+  assert.equal(stick.y, 0);
+  assert.equal(knob.style.transform, '');
+  stick.destroy();
 });
 
 console.log(`\nALL ${passed} TESTS PASSED`);

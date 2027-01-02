@@ -215,15 +215,24 @@ const cam = { yaw: walker.yaw, pitch: 0.85, shownPitch: 0.85, manualUntil: 0 };
 const stick = createJoystick(document.getElementById('joystick'), document.getElementById('joystick-knob'));
 const keys = new Set();
 const MOVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
+let drag = null;
+function releaseInput() {
+  keys.clear();
+  stick.reset();
+  drag = null;
+}
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('input, dialog')) return;
+  if (e.target.closest?.('input, textarea, select, dialog') || document.querySelector('dialog[open]')) return;
   if (MOVE_KEYS.includes(e.code)) {
     e.preventDefault();
     keys.add(e.code);
   }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', releaseInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseInput();
+});
 
 function readInput() {
   const k = (...codes) => (codes.some((c) => keys.has(c)) ? 1 : 0);
@@ -235,20 +244,27 @@ function readInput() {
 }
 
 // Drag anywhere on the 3D view to orbit the camera.
-let drag = null;
 canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture(e.pointerId);
+  if (drag) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {}
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.id) return;
   cam.yaw -= (e.clientX - drag.x) * 0.006;
   cam.pitch = THREE.MathUtils.clamp(cam.pitch + (e.clientY - drag.y) * 0.004, 0.3, 1.25);
   cam.manualUntil = performance.now() + 2500;
-  drag = { x: e.clientX, y: e.clientY };
+  drag.x = e.clientX;
+  drag.y = e.clientY;
 });
-canvas.addEventListener('pointerup', () => (drag = null));
-canvas.addEventListener('pointercancel', () => (drag = null));
+const endDrag = (e) => {
+  if (drag && e.pointerId === drag.id) drag = null;
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('lostpointercapture', endDrag);
 
 // ---------- movement ----------
 const ray = new THREE.Raycaster();
@@ -362,7 +378,7 @@ const ui = createUI({
     return result;
   },
   onDialogOpen: () => {
-    keys.clear();
+    releaseInput();
     stopGuide();
   },
 });
