@@ -89,12 +89,16 @@ export function createJoystick(base, knob) {
     activePointerId = e.pointerId;
     state.active = true;
     base.classList.add('active');
-    if (typeof base.setPointerCapture === 'function') {
-      try {
-        base.setPointerCapture(e.pointerId);
-      } catch {
-        // Capture can throw if the pointer is already inactive or unsupported.
-      }
+    if (typeof base.setPointerCapture !== 'function') {
+      reset();
+      return;
+    }
+    try {
+      base.setPointerCapture(e.pointerId);
+    } catch {
+      // Fail closed: without pointer capture a release outside the element can stick movement.
+      reset();
+      return;
     }
     update(e);
   }
