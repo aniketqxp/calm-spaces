@@ -246,10 +246,14 @@ function readInput() {
 // Drag anywhere on the 3D view to orbit the camera.
 canvas.addEventListener('pointerdown', (e) => {
   if (drag) return;
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (typeof canvas.setPointerCapture !== 'function') return;
   try {
     canvas.setPointerCapture(e.pointerId);
-  } catch {}
+  } catch {
+    drag = null;
+    return;
+  }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;

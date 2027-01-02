@@ -455,29 +455,48 @@ await test('createJoystick enforces single-pointer ownership and handles pointer
   stick.destroy();
 });
 
-await test('createJoystick handles capture failure, lostpointercapture, and destroy lifecycle', () => {
+await test('createJoystick fails closed on capture failure/unavailable and handles lostpointercapture + destroy', () => {
   const failing = fakeJoystickDom({ captureThrows: true });
   const s1 = createJoystick(failing.base, failing.knob);
   failing.base.dispatch('pointerdown', { pointerId: 1, clientX: 64, clientY: 14 });
-  assert.equal(s1.active, true);
-  assert.equal(s1.x, 0);
-  assert.ok(Math.abs(s1.y - 1) < 1e-6);
-
-  failing.base.dispatch('lostpointercapture', { pointerId: 1 });
   assert.equal(s1.active, false);
   assert.equal(s1.x, 0);
   assert.equal(s1.y, 0);
   assert.equal(failing.knob.style.transform, '');
   assert.equal(failing.base.classList.contains('active'), false);
+  failing.base.dispatch('pointermove', { pointerId: 1, clientX: 114, clientY: 64 });
+  assert.equal(s1.active, false);
+  assert.equal(s1.x, 0);
+  assert.equal(s1.y, 0);
   s1.destroy();
+
+  const noCapture = fakeJoystickDom();
+  delete noCapture.base.setPointerCapture;
+  const sNoCap = createJoystick(noCapture.base, noCapture.knob);
+  noCapture.base.dispatch('pointerdown', { pointerId: 1, clientX: 114, clientY: 64 });
+  assert.equal(sNoCap.active, false);
+  assert.equal(sNoCap.x, 0);
+  assert.equal(sNoCap.y, 0);
+  assert.equal(noCapture.base.classList.contains('active'), false);
+  sNoCap.destroy();
 
   const normal = fakeJoystickDom();
   const s2 = createJoystick(normal.base, normal.knob);
   normal.base.dispatch('pointerdown', { pointerId: 3, clientX: 114, clientY: 64 });
+  assert.equal(s2.active, true);
   assert.equal(normal.captured.has(3), true);
+  normal.base.dispatch('lostpointercapture', { pointerId: 3 });
+  assert.equal(s2.active, false);
+  assert.equal(s2.x, 0);
+  assert.equal(s2.y, 0);
+  assert.equal(normal.knob.style.transform, '');
+  assert.equal(normal.base.classList.contains('active'), false);
+
+  normal.base.dispatch('pointerdown', { pointerId: 5, clientX: 114, clientY: 64 });
+  assert.equal(normal.captured.has(5), true);
   s2.destroy();
   assert.equal(s2.active, false);
-  assert.equal(normal.captured.has(3), false);
+  assert.equal(normal.captured.has(5), false);
   assert.equal(normal.base.listenerCount('pointerdown'), 0);
   assert.equal(normal.base.listenerCount('lostpointercapture'), 0);
   normal.base.dispatch('pointerdown', { pointerId: 4, clientX: 114, clientY: 64 });
